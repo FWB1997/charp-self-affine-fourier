@@ -1,0 +1,26 @@
+name = "charp_self_affine_fourier"
+defaultTargets = ["CharpSelfAffine"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[require]]
+name = "PFR"
+git = "https://github.com/teorth/pfr"
+rev = "54dc86a9c2eb28daf5b9f7593205cdc12345f27c"
+
+[[require]]
+name = "charp_sumproduct_fourier"
+git = "https://github.com/FWB1997/charp-sumproduct-fourier"
+rev = "66ac5e399cfdbfd8ec8b97c09f50f9dadd7e099a"
+subDir = "lean"
+
+[[lean_lib]]
+name = "CharpSelfAffine"
+
+[lean_lib.leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+maxHeartbeats = 800000
