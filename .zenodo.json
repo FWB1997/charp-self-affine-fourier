@@ -1,0 +1,22 @@
+{
+  "title": "Anisotropic Self-Affine Fourier Decay, Minimal-Subfield Hyperplane Dichotomy, and Fractal Diophantine Counting over Positive-Characteristic Local Fields",
+  "description": "AMS-art manuscript, nine zero-seed deterministic computational controls, and Lean 4.36.0 formalization (6,393 lines, 76 audited theorems, zero sorry, standard axioms only) establishing polynomial Fourier decay for stationary measures of anisotropic contracting self-affine iterated function systems over arbitrary positive-characteristic local fields F_q((t))^d (d >= 2, all primes p >= 2), dual minimal-subfield hyperplane dichotomy, Frobenius-truncated Veronese escape, and fractal Diophantine counting applications. Companion repository: https://github.com/FWB1997/charp-self-affine-fourier",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Fu, Wenbo",
+      "orcid": "0009-0007-9713-4257"
+    }
+  ],
+  "keywords": [
+    "self-affine measures",
+    "Fourier decay",
+    "positive-characteristic local fields",
+    "Frobenius-truncated Veronese",
+    "fractal Diophantine approximation",
+    "Lean 4",
+    "formal verification"
+  ],
+  "notes": "Authorship & AI Transparency Notice: Substantial mathematical conceptualization, proof construction, manuscript drafting, deterministic numerical verification, and Lean 4.36.0 formalization were carried out by Gemini 4 Neon under human research direction, audit protocol enforcement, and release stewardship. Independent machine verification is provided by the Lean 4.36.0 kernel (zero sorry, zero custom axioms, standard foundational axioms only) and automated GitHub Actions CI."
+}
