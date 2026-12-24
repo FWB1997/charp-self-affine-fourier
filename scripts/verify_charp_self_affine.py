@@ -801,6 +801,149 @@ def run_control_C8():
     print(f"  [PASS] Active valuations of Q - Q below {L}: {active_vals} (ZERO odd valuations => Q in Q_{{2,F_2,1}}({L})).\n")
 
 
+def run_control_C9():
+    print("=" * 78)
+    print("CONTROL C9 (Thm 3(b)): Non-Cone Cauchy-Schwarz Quotient-Tree Reduction & 3-Word Escape")
+    print("=" * 78)
+    L = 40
+    mask = (1 << L) - 1
+
+    def bmul(a: int, b: int) -> int:
+        res = 0
+        x = a & mask
+        y = b & mask
+        while y:
+            if y & 1:
+                res ^= x
+            y >>= 1
+            x = (x << 1) & mask
+        return res & mask
+
+    def bval(a: int) -> int:
+        a &= mask
+        return L if a == 0 else (a & -a).bit_length() - 1
+
+    def binv(a: int) -> int:
+        assert (a & 1) == 1
+        inv = 1
+        k = 1
+        while k < L:
+            inv = bmul(inv, bmul(a, inv))
+            k *= 2
+        assert bmul(a, inv) == 1
+        return inv
+
+    def m_mul(A, B):
+        d = len(A)
+        C = [[0] * d for _ in range(d)]
+        for i in range(d):
+            for j in range(d):
+                acc = 0
+                for k in range(d):
+                    acc ^= bmul(A[i][k], B[k][j])
+                C[i][j] = acc
+        return C
+
+    def m_pow(A, n):
+        d = len(A)
+        R = [[1 if i == j else 0 for j in range(d)] for i in range(d)]
+        for _ in range(n):
+            R = m_mul(R, A)
+        return R
+
+    def m_vec(A, v):
+        d = len(A)
+        out = [0] * d
+        for i in range(d):
+            acc = 0
+            for j in range(d):
+                acc ^= bmul(A[i][j], v[j])
+            out[i] = acc
+        return out
+
+    def v_dot(u, v):
+        acc = 0
+        for a, b in zip(u, v):
+            acc ^= bmul(a, b)
+        return acc
+
+    def unit_ratio(num: int, den: int) -> tuple[int, int]:
+        vn, vd = bval(num), bval(den)
+        return bmul(num >> vn, binv(den >> vd)), vn - vd
+
+    # Part 1: d = 3 non-cone semigroup over F_2((u)) with (1,2)-proximal W0 = diag(1, u, u^3) (g_spec = 1)
+    W0 = [[1, 0, 0], [0, 1 << 1, 0], [0, 0, 1 << 3]]
+    T1 = [[1, 1 << 1, 1 ^ (1 << 2)], [1, 1, 1 << 2], [1, 1 << 1, 1]]
+    S = [[1, 1, 1 << 1], [1 << 1, 1 ^ (1 << 1), 1], [1, 1 << 1, 1 ^ (1 << 1)]]
+    W20 = m_pow(W0, 20)
+    B_w = m_mul(m_mul(S, W20), T1)
+    B_wp = m_mul(m_mul(T1, W20), S)
+    y_star = [1, 1 << 2, 1 << 1]
+    x_plus_w = [S[i][0] for i in range(3)]
+    y_minus_w = T1[0]
+    x_plus_wp = [T1[i][0] for i in range(3)]
+    y_minus_wp = S[0]
+    c_wwp, dc = unit_ratio(v_dot(y_star, x_plus_w), v_dot(y_star, x_plus_wp))
+
+    R, Kbuf = 3, 6
+    B_tilde = m_mul(T1, m_mul(W0, S))
+    zs = [[1 ^ (1 << (s + 1)), 1 ^ (1 << (s + 2)), 1 ^ (1 << (s + 3))] for s in range(3)]
+    raw_d3 = []
+    min_cancel_val = L
+    for r in range(3):
+        Ur = m_mul(m_mul(m_mul(S, m_pow(W0, R + r)), T1), m_pow(W0, Kbuf + 2 - r))
+        z_img = m_vec(m_mul(B_tilde, Ur), zs[r])
+        raw_r, dr = unit_ratio(v_dot(y_star, m_vec(B_w, z_img)), v_dot(y_star, m_vec(B_wp, z_img)))
+        proj_core, dp = unit_ratio(v_dot(y_minus_w, z_img), v_dot(y_minus_wp, z_img))
+        assert dr == dc + dp
+        proj_r = bmul(c_wwp, proj_core)
+        min_cancel_val = min(min_cancel_val, bval(raw_r ^ proj_r))
+        raw_d3.append(raw_r)
+    v0_d3 = bval(raw_d3[0] ^ raw_d3[2])
+    v1_d3 = bval(raw_d3[1] ^ raw_d3[2])
+    assert min_cancel_val >= 20 and v1_d3 - v0_d3 == 1
+    print(f"  [PASS] d=3 non-cone suffix-scalar cancellation: min val(raw_ratio - proj_ratio) = {min_cancel_val} (>= 20).")
+    print(f"  [PASS] d=3 non-cone 3-word separation (3 distinct suffixes z_r): val(y0-y2)={v0_d3}, val(y1-y2)={v1_d3}, diff={v1_d3 - v0_d3} (= g_spec).")
+
+    # Part 2: d = 2 wild char 2 (ALL det = u^{2|w|} in F^2, PGL_2-invariant 4-point cross-ratio Clause (ii), ZERO cone)
+    B1 = [[1, 0], [0, 1 << 2]]
+    g1 = [[1, 1], [1 << 1, 1 ^ (1 << 1)]]
+    g1i = [[1 ^ (1 << 1), 1], [1 << 1, 1]]
+    B2 = m_mul(m_mul(g1, B1), g1i)
+    g2 = [[1, 1], [1 << 2, 1 ^ (1 << 2)]]
+    g2i = [[1 ^ (1 << 2), 1], [1 << 2, 1]]
+    B3 = m_mul(m_mul(g2, B1), g2i)
+    # 4th generator B4 with attracting point [1 : 1] (unit slope, valuation 0) and det = u^2 in F^2:
+    # conjugate B1 by g3 = [[1, 1], [1, 0]] (det = 1 in F_2) -> attracting point [1 : 1], repelling [1 : 0]
+    g3 = [[1, 1], [1, 0]]
+    g3i = [[0, 1], [1, 1]]
+    B4 = m_mul(m_mul(g3, B1), g3i)
+    # Attracting points: z1=[1:0], z2=[1:u], z3=[1:u^2], z4=[1:1].
+    # Exact PGL_2-invariant cross-ratio: CR(0, u; u^2, 1) = (u^2 * (u + 1)) / (1 * (u + u^2)) = u / 1 => valuation = 1 (ODD)!
+    B_w2 = m_mul(m_mul(B2, m_pow(B1, 12)), B3)
+    B_wp2 = m_mul(m_mul(B3, m_pow(B1, 12)), B2)
+    y2 = [1, 1 ^ (1 << 3)]
+    # Proximal g = B2 has repelling point [1 : 1+u], avoiding {0, u, u^2, 1}!
+    # Four equal-length Clause (ii) words u_r = B2^2 * tau_r * B2^6 (all length 12) targeting z1, z2, z3, z4:
+    taus = [m_pow(B1, 4), m_pow(B2, 4), m_pow(B3, 4), m_pow(B4, 4)]
+    B_tilde2 = m_mul(B2, B3)
+    zs2 = [[1 ^ (1 << (s + 1)), 1 ^ (1 << (s + 2))] for s in range(4)]
+    raw_d2 = []
+    for r in range(4):
+        Ur = m_mul(m_mul(m_pow(B2, 2), taus[r]), m_pow(B2, 6))
+        z_img = m_vec(m_mul(B_tilde2, Ur), zs2[r])
+        raw_r, _ = unit_ratio(v_dot(y2, m_vec(B_w2, z_img)), v_dot(y2, m_vec(B_wp2, z_img)))
+        raw_d2.append(raw_r)
+    # Compute valuation of PGL_2-invariant 4-point cross-ratio CR(y0, y1; y2, y3) = ((y0-y2)(y1-y3))/((y0-y3)(y1-y2))!
+    v02 = bval(raw_d2[0] ^ raw_d2[2])
+    v13 = bval(raw_d2[1] ^ raw_d2[3])
+    v03 = bval(raw_d2[0] ^ raw_d2[3])
+    v12 = bval(raw_d2[1] ^ raw_d2[2])
+    cr_val = (v02 + v13) - (v03 + v12)
+    assert cr_val == 1 and cr_val % 2 == 1, f"Expected odd PGL_2-invariant CR valuation 1, got {cr_val}"
+    print(f"  [PASS] d=2 wild char-2 4-point cross-ratio Clause (ii) (all det in F^2, 4 distinct z_r): v_u(CR(y0,y1;y2,y3)) = ({v02}+{v13})-({v03}+{v12}) = {cr_val} (odd, PGL_2-invariant => escapes Q_{{2,F_2,1}}).\n")
+
+
 if __name__ == "__main__":
     mu_c1, fhat_c1 = run_control_C1()
     run_control_C2()
@@ -809,4 +952,5 @@ if __name__ == "__main__":
     run_control_C6()
     run_control_C7(mu_c1, fhat_c1)
     run_control_C8()
+    run_control_C9()
     print("ALL_CHARP_SELF_AFFINE_DUAL_LITMUS_CHECKS_PASSED")

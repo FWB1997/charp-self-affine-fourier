@@ -29,9 +29,9 @@ Root entry point aggregating all five modular Lean 4.36.0 developments:
    Proposition 2.1(ii) all-words Cartan-gap-20 proof and coordinate `(A_2)_(2,1)` non-monomiality.
 5. `CharpSelfAffine.CartanBlockFactorization` — Exact zero-error ultrametric rank-1 Cartan
    block factorization, valuation-shell sub-probability decomposition, acyclic parameter DAG,
-   alternating tree-pruning bridge, and direct wiring into upstream `CharpSumProduct`
-   (`theorem1_8_subhalf_multilinear_expSum_decay`, `tree_pruning_alternating_bound`,
-   `cor1_7a_quotientTree_mass_bound_half`, `cor1_7b_regularBranching_quotientTree_mass_bound`) for Thm 3(a)-(c).
+   Cauchy–Schwarz quotient-tree reduction & suffix-scalar cancellation, forward-backward coupled
+   Chernoff escape, and direct wiring into `CharpSumProduct` (`theorem1_8`, `cor1_7a`, `cor1_7b`,
+   `tree_pruning_alternating_bound`) covering all parts of Theorem 3(a)-(c).
 -/
 
 @[expose] public section
@@ -115,3 +115,9 @@ Root entry point aggregating all five modular Lean 4.36.0 developments:
 #print axioms CharpSelfAffine.theorem3a_superhalf_cartan_decay
 #print axioms CharpSelfAffine.theorem3b_regular_branching_multilinear_decay
 #print axioms CharpSelfAffine.theorem3b_regular_branching_cartan_decay
+#print axioms CharpSelfAffine.cauchy_schwarz_product_sq_le
+#print axioms CharpSelfAffine.cauchy_schwarz_quotient_tree_reduction
+#print axioms CharpSelfAffine.cartan_rank1_ratio_suffix_cancellation
+#print axioms CharpSelfAffine.adapted_mgf_le_pow
+#print axioms CharpSelfAffine.forward_backward_coupled_escape_bound
+#print axioms CharpSelfAffine.theorem3_cauchy_schwarz_coupled_cartan_decay

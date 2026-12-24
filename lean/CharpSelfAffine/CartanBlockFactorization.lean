@@ -1313,4 +1313,507 @@ theorem theorem3b_regular_branching_cartan_decay :
 
 end Theorem3bRegularBranchingBridge
 
+/-! ## Section 7: Remark 4.2 Resolution — Cauchy–Schwarz Quotient-Tree Reduction &
+Forward-Backward Coupled Chernoff Escape -/
+
+section Remark42CauchySchwarzCoupledEscape
+
+/-- **Weighted Product-Space Cauchy–Schwarz Inequality**:
+For any finite product space `S₁ × S₂` with nonnegative weights `p₁, p₂` satisfying
+`∑ τ ∈ S₂, p₂ τ ≤ 1` and any nonnegative kernel `f : Ω₁ → Ω₂ → ℝ`,
+`(∑ ω, ∑ τ, p₁ ω * p₂ τ * f ω τ)^2 ≤ ∑ ω, ∑ ω', p₁ ω * p₁ ω' * ∑ τ, p₂ τ * f ω τ * f ω' τ`. -/
+theorem cauchy_schwarz_product_sq_le
+    {Ω₁ Ω₂ : Type*} (S₁ : Finset Ω₁) (S₂ : Finset Ω₂)
+    (p₁ : Ω₁ → ℝ) (p₂ : Ω₂ → ℝ) (f : Ω₁ → Ω₂ → ℝ)
+    (hp₂_nn : ∀ τ ∈ S₂, 0 ≤ p₂ τ) (hp₂_sum : ∑ τ ∈ S₂, p₂ τ ≤ 1) :
+    (∑ ω ∈ S₁, ∑ τ ∈ S₂, p₁ ω * p₂ τ * f ω τ) ^ 2 ≤
+      ∑ ω ∈ S₁, ∑ ω' ∈ S₁, p₁ ω * p₁ ω' * ∑ τ ∈ S₂, p₂ τ * f ω τ * f ω' τ := by
+  have hswap :
+      ∑ ω ∈ S₁, ∑ τ ∈ S₂, p₁ ω * p₂ τ * f ω τ =
+        ∑ τ ∈ S₂, Real.sqrt (p₂ τ) * (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) := by
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun τ hτ => ?_
+    rw [← mul_assoc, Real.mul_self_sqrt (hp₂_nn τ hτ), Finset.mul_sum]
+    refine Finset.sum_congr rfl fun ω _ => by ring
+  rw [hswap]
+  have hcs := Finset.sum_mul_sq_le_sq_mul_sq S₂
+    (fun τ => Real.sqrt (p₂ τ))
+    (fun τ => Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ)
+  have hleft_sum : ∑ τ ∈ S₂, (Real.sqrt (p₂ τ)) ^ 2 ≤ 1 := by
+    calc ∑ τ ∈ S₂, (Real.sqrt (p₂ τ)) ^ 2
+        = ∑ τ ∈ S₂, p₂ τ := Finset.sum_congr rfl fun τ hτ => Real.sq_sqrt (hp₂_nn τ hτ)
+      _ ≤ 1 := hp₂_sum
+  have hright_nn :
+      0 ≤ ∑ τ ∈ S₂, (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) ^ 2 :=
+    Finset.sum_nonneg fun _ _ => sq_nonneg _
+  have hstep :
+      (∑ τ ∈ S₂, Real.sqrt (p₂ τ) * (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ)) ^ 2 ≤
+        ∑ τ ∈ S₂, (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) ^ 2 := by
+    calc _ ≤ (∑ τ ∈ S₂, (Real.sqrt (p₂ τ)) ^ 2) *
+              (∑ τ ∈ S₂, (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) ^ 2) := hcs
+      _ ≤ 1 * (∑ τ ∈ S₂, (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) ^ 2) :=
+          mul_le_mul_of_nonneg_right hleft_sum hright_nn
+      _ = _ := one_mul _
+  refine hstep.trans (le_of_eq ?_)
+  have hexp :
+      ∑ τ ∈ S₂, (Real.sqrt (p₂ τ) * ∑ ω ∈ S₁, p₁ ω * f ω τ) ^ 2 =
+        ∑ τ ∈ S₂, ∑ ω ∈ S₁, ∑ ω' ∈ S₁, p₁ ω * p₁ ω' * (p₂ τ * f ω τ * f ω' τ) := by
+    refine Finset.sum_congr rfl fun τ hτ => ?_
+    rw [mul_pow, Real.sq_sqrt (hp₂_nn τ hτ), sq, Finset.sum_mul_sum, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun ω _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun ω' _ => by ring
+  rw [hexp, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun ω _ => ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun ω' _ => ?_
+  rw [Finset.mul_sum]
+
+/-- **Cauchy–Schwarz Quotient-Tree Reduction (`cauchy_schwarz_quotient_tree_reduction`)**:
+Splitting a random Cartan block into independent left and right halves `(ω, τ) ∈ S₁ × S₂`,
+the squared mass of any unit quotient twisted valuation tree `B` is bounded by the averaged
+probability that the ratio `b ω τ * (b ω' τ)⁻¹` lands in the additive quotient tree
+`unitQuotientFinset B`, eliminating suffix-scalar drift before applying tree pruning. -/
+theorem cauchy_schwarz_quotient_tree_reduction
+    {F : Type*} [Field F] [DecidableEq F] {m : ℕ}
+    {Ω₁ Ω₂ : Type*} (S₁ : Finset Ω₁) (S₂ : Finset Ω₂)
+    (p₁ : Ω₁ → ℝ) (p₂ : Ω₂ → ℝ)
+    (good : Ω₁ → Ω₂ → Prop) [∀ ω τ, Decidable (good ω τ)]
+    (b : Ω₁ → Ω₂ → (TruncPoly F m)ˣ)
+    (B : Finset (TruncPoly F m)ˣ)
+    (hp₁_nn : ∀ ω ∈ S₁, 0 ≤ p₁ ω)
+    (hp₂_nn : ∀ τ ∈ S₂, 0 ≤ p₂ τ) (hp₂_sum : ∑ τ ∈ S₂, p₂ τ ≤ 1) :
+    (∑ ω ∈ S₁, ∑ τ ∈ S₂,
+      if good ω τ ∧ b ω τ ∈ B then p₁ ω * p₂ τ else 0) ^ 2 ≤
+      ∑ ω ∈ S₁, ∑ ω' ∈ S₁, p₁ ω * p₁ ω' *
+        ∑ τ ∈ S₂,
+          if good ω τ ∧ good ω' τ ∧
+            (b ω τ * (b ω' τ)⁻¹).val ∈ CharpSumProduct.unitQuotientFinset B
+          then p₂ τ else 0 := by
+  let ind : Ω₁ → Ω₂ → ℝ := fun ω τ => if good ω τ ∧ b ω τ ∈ B then 1 else 0
+  have hlhs :
+      (∑ ω ∈ S₁, ∑ τ ∈ S₂, if good ω τ ∧ b ω τ ∈ B then p₁ ω * p₂ τ else 0) =
+        ∑ ω ∈ S₁, ∑ τ ∈ S₂, p₁ ω * p₂ τ * ind ω τ := by
+    refine Finset.sum_congr rfl fun ω _ => Finset.sum_congr rfl fun τ _ => ?_
+    dsimp only [ind]
+    split_ifs <;> ring
+  rw [hlhs]
+  refine (cauchy_schwarz_product_sq_le S₁ S₂ p₁ p₂ ind hp₂_nn hp₂_sum).trans ?_
+  refine Finset.sum_le_sum fun ω hω => Finset.sum_le_sum fun ω' hω' => ?_
+  refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg (hp₁_nn ω hω) (hp₁_nn ω' hω'))
+  refine Finset.sum_le_sum fun τ hτ => ?_
+  dsimp only [ind]
+  split_ifs with h1 h2 h3 <;> try linarith [hp₂_nn τ hτ]
+  exact False.elim (h3 ⟨h1.1, h2.1,
+    Finset.mem_image.mpr ⟨(b ω τ, b ω' τ), Finset.mem_product.mpr ⟨h1.2, h2.2⟩, rfl⟩⟩)
+
+/-- **Exact Algebraic Rank-1 Suffix-Scalar Cancellation for Unit Factors (`cartan_rank1_ratio_suffix_cancellation`)**:
+Over any commutative ring `R` (in particular `TruncPoly F m`), if `B₁ = c₁ • rankOneMat x₁ y₁`
+and `B₂ = c₂ • rankOneMat x₂ y₂` are rank-1 Cartan approximations with unit scalar pairings
+`c₁, c₂, a₁, a₂, d₁, d₂ : Rˣ`, then for any suffix vector `z` and any unit scalar twist `s : Rˣ`
+(modelling right-suffix scalar drift `z ↦ s • z`), the ratio of raw matrix coefficients cancels `s`
+identically and equals `(c₁ * a₁) * (c₂ * a₂)⁻¹ * (d₁ * d₂⁻¹)` (the `u`-adic valuation shift and
+remainder truncation are proved in prose in Lemma 4.1). -/
+theorem cartan_rank1_ratio_suffix_cancellation
+    {R : Type*} [CommRing R] {d : ℕ}
+    (x₁ y₁ x₂ y₂ y_star z : Fin d → R)
+    (c₁ c₂ a₁ a₂ d₁ d₂ s : Rˣ)
+    (ha₁ : dotProduct y_star x₁ = a₁.val)
+    (ha₂ : dotProduct y_star x₂ = a₂.val)
+    (hd₁ : dotProduct y₁ z = d₁.val)
+    (hd₂ : dotProduct y₂ z = d₂.val) :
+    ∃ (num den : Rˣ),
+      num.val = dotProduct y_star ((c₁.val • rankOneMat x₁ y₁) *ᵥ (s.val • z)) ∧
+      den.val = dotProduct y_star ((c₂.val • rankOneMat x₂ y₂) *ᵥ (s.val • z)) ∧
+      num * den⁻¹ = (c₁ * a₁) * (c₂ * a₂)⁻¹ * (d₁ * d₂⁻¹) := by
+  refine ⟨c₁ * a₁ * s * d₁, c₂ * a₂ * s * d₂, ?_, ?_, ?_⟩
+  · rw [Matrix.smul_mulVec, Matrix.mulVec_smul, rankOneMat_mulVec,
+        dotProduct_smul, dotProduct_smul, dotProduct_smul, ha₁, hd₁]
+    simp [smul_eq_mul, mul_left_comm, mul_comm]
+  · rw [Matrix.smul_mulVec, Matrix.mulVec_smul, rankOneMat_mulVec,
+        dotProduct_smul, dotProduct_smul, dotProduct_smul, ha₂, hd₂]
+    simp [smul_eq_mul, mul_left_comm, mul_comm]
+  · have hreord :
+        c₁ * a₁ * s * d₁ * (c₂ * a₂ * s * d₂)⁻¹ =
+          (c₁ * a₁) * (c₂ * a₂)⁻¹ * (d₁ * d₂⁻¹) * (s * s⁻¹) := by
+      simp only [mul_inv_rev]
+      ac_rfl
+    rw [hreord, mul_inv_cancel, mul_one]
+
+/-- **Adapted Martingale MGF Induction (`adapted_mgf_le_pow`)**:
+If a sequence of partial sums `S : Fin (T + 1) → Ω → ℝ` starts at `S 0 = 0` and obeys the
+one-step multiplicative MGF contraction
+`∑ ω ∈ Ωs, P ω * exp (c * S (k + 1) ω) ≤ base * ∑ ω ∈ Ωs, P ω * exp (c * S k ω)`
+at every step `k < T`, then the terminal MGF satisfies
+`∑ ω ∈ Ωs, P ω * exp (c * S T ω) ≤ base ^ T * ∑ ω ∈ Ωs, P ω`.
+Applies identically to both forward (`G_1, …, G_T`) and backward (`H_T, …, H_1`) filtrations. -/
+theorem adapted_mgf_le_pow
+    {Ω : Type*} (Ωs : Finset Ω) (P : Ω → ℝ) (c base : ℝ)
+    (hbase : 0 ≤ base)
+    {T : ℕ} (S : ℕ → Ω → ℝ)
+    (hS0 : ∀ ω ∈ Ωs, S 0 ω = 0)
+    (hstep : ∀ k < T,
+      ∑ ω ∈ Ωs, P ω * Real.exp (c * S (k + 1) ω) ≤
+        base * ∑ ω ∈ Ωs, P ω * Real.exp (c * S k ω)) :
+    ∑ ω ∈ Ωs, P ω * Real.exp (c * S T ω) ≤ base ^ T * ∑ ω ∈ Ωs, P ω := by
+  have hrec : ∀ n ≤ T,
+      ∑ ω ∈ Ωs, P ω * Real.exp (c * S n ω) ≤ base ^ n * ∑ ω ∈ Ωs, P ω := by
+    intro n
+    induction n with
+    | zero =>
+      intro _
+      rw [pow_zero, one_mul]
+      refine le_of_eq (Finset.sum_congr rfl fun ω hω => ?_)
+      rw [hS0 ω hω, mul_zero, Real.exp_zero, mul_one]
+    | succ k ih =>
+      intro hk
+      have hk_lt : k < T := Nat.lt_of_succ_le hk
+      calc ∑ ω ∈ Ωs, P ω * Real.exp (c * S (k + 1) ω)
+          ≤ base * ∑ ω ∈ Ωs, P ω * Real.exp (c * S k ω) := hstep k hk_lt
+        _ ≤ base * (base ^ k * ∑ ω ∈ Ωs, P ω) :=
+            mul_le_mul_of_nonneg_left (ih (Nat.le_of_lt hk_lt)) hbase
+        _ = base ^ (k + 1) * ∑ ω ∈ Ωs, P ω := by rw [pow_succ']; ring
+  exact hrec T le_rfl
+
+/-- **Forward-Backward Coupled Chernoff Escape Bound (`forward_backward_coupled_escape_bound`)**:
+On any finite probability space `(Ωs, P)` (`0 ≤ P`, `∑ P ≤ 1`), suppose a target event `E` implies
+pointwise `S_G ω ≤ S_H ω` for a forward-adapted hit count `S_G` (conditional rate `≥ ρ_G`) and a
+backward-adapted bad-buffer count `S_H` (conditional rate `≤ ρ_H ≤ ρ_G / 16`), captured by the
+elementary MGF bounds at `λ = 1` and `μ = 1/2`:
+  * `∑ ω ∈ Ωs, P ω * exp (-S_G ω) ≤ (1 - ρ_G + ρ_G * exp (-1)) ^ T`,
+  * `∑ ω ∈ Ωs, P ω * exp ((1/2) * S_H ω) ≤ (1 - ρ_H + ρ_H * exp (1/2)) ^ T`.
+Then `∑ ω ∈ Ωs, (if E ω then P ω else 0) ≤ 2 * exp (-(1/16) * ρ_G * T)`. -/
+theorem forward_backward_coupled_escape_bound
+    {Ω : Type*} (Ωs : Finset Ω) (P : Ω → ℝ)
+    (E : Ω → Prop) [DecidablePred E]
+    (S_G S_H : Ω → ℝ) (ρ_G ρ_H : ℝ) (T : ℕ)
+    (hP_nn : ∀ ω ∈ Ωs, 0 ≤ P ω)
+    (hρG_pos : 0 < ρ_G) (hρG_le : ρ_G ≤ 1)
+    (hρH_nn : 0 ≤ ρ_H) (hρH_le : ρ_H ≤ ρ_G / 16)
+    (hcouple : ∀ ω ∈ Ωs, E ω → S_G ω ≤ S_H ω)
+    (hmgf_G : ∑ ω ∈ Ωs, P ω * Real.exp (-S_G ω) ≤ (1 - ρ_G + ρ_G * Real.exp (-1)) ^ T)
+    (hmgf_H : ∑ ω ∈ Ωs, P ω * Real.exp ((1 / 2 : ℝ) * S_H ω) ≤
+      (1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ)) ^ T) :
+    (∑ ω ∈ Ωs, if E ω then P ω else 0) ≤
+      2 * Real.exp (-(1 / 16 : ℝ) * ρ_G * (T : ℝ)) := by
+  let θ : ℝ := (1 / 4 : ℝ) * ρ_G * (T : ℝ)
+  -- Elementary bounds from `x + 1 ≤ exp x`: `exp (-1) ≤ 1 / 2` and `exp (1 / 2) ≤ 2`.
+  have hexp_neg1 : Real.exp (-1 : ℝ) ≤ 1 / 2 := by
+    have h2 : ((1 / 2 : ℝ)⁻¹) ≤ Real.exp 1 := by
+      have := Real.add_one_le_exp (1 : ℝ)
+      norm_num at this ⊢
+      linarith
+    rw [Real.exp_neg]
+    exact (inv_le_comm₀ (Real.exp_pos 1) (by norm_num : (0 : ℝ) < 1 / 2)).mpr h2
+  have hexp_half : Real.exp (1 / 2 : ℝ) ≤ 2 := by
+    have hhalf : (1 / 2 : ℝ) ≤ (Real.exp (1 / 2 : ℝ))⁻¹ := by
+      rw [← Real.exp_neg]
+      linarith [Real.add_one_le_exp (-(1 / 2 : ℝ))]
+    have hmul := mul_le_mul_of_nonneg_right hhalf (Real.exp_pos (1 / 2 : ℝ)).le
+    rw [inv_mul_cancel₀ (Real.exp_pos (1 / 2 : ℝ)).ne'] at hmul
+    linarith
+  -- Split `E` into `{S_G < θ}` and `{S_H ≥ θ}` via `S_G ≤ S_H` on `E`.
+  have hsplit :
+      (∑ ω ∈ Ωs, if E ω then P ω else 0) ≤
+        (∑ ω ∈ Ωs, if S_G ω < θ then P ω else 0) +
+        (∑ ω ∈ Ωs, if θ ≤ S_H ω then P ω else 0) := by
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_le_sum fun ω hω => ?_
+    have hP0 := hP_nn ω hω
+    by_cases hE : E ω
+    · have hle := hcouple ω hω hE
+      by_cases hlt : S_G ω < θ
+      · simp only [hE, hlt, ↓reduceIte]
+        split_ifs <;> linarith
+      · have hge : θ ≤ S_H ω := le_trans (not_lt.mp hlt) hle
+        simp only [hE, hlt, hge, ↓reduceIte]
+        linarith
+    · simp only [hE, ↓reduceIte]
+      split_ifs <;> linarith
+  -- Bound 1: Forward Chernoff at `λ = 1`.
+  have hbound_G :
+      (∑ ω ∈ Ωs, if S_G ω < θ then P ω else 0) ≤
+        Real.exp (-(1 / 16 : ℝ) * ρ_G * (T : ℝ)) := by
+    have hmarkov :
+        (∑ ω ∈ Ωs, if S_G ω < θ then P ω else 0) ≤
+          Real.exp θ * ∑ ω ∈ Ωs, P ω * Real.exp (-S_G ω) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_le_sum fun ω hω => ?_
+      have hP0 := hP_nn ω hω
+      split_ifs with hlt
+      · have h1 : (1 : ℝ) ≤ Real.exp (θ - S_G ω) := Real.one_le_exp (by linarith)
+        calc P ω = P ω * 1 := (mul_one _).symm
+          _ ≤ P ω * Real.exp (θ - S_G ω) := mul_le_mul_of_nonneg_left h1 hP0
+          _ = Real.exp θ * (P ω * Real.exp (-S_G ω)) := by
+              rw [sub_eq_add_neg, Real.exp_add]; ring
+      · positivity
+    have hbase_G : 1 - ρ_G + ρ_G * Real.exp (-1) ≤ Real.exp (-(1 / 2 : ℝ) * ρ_G) := by
+      calc 1 - ρ_G + ρ_G * Real.exp (-1)
+          ≤ 1 - ρ_G + ρ_G * (1 / 2) := by nlinarith
+        _ = -(1 / 2 : ℝ) * ρ_G + 1 := by ring
+        _ ≤ Real.exp (-(1 / 2 : ℝ) * ρ_G) := Real.add_one_le_exp _
+    have hbase_G_nn : 0 ≤ 1 - ρ_G + ρ_G * Real.exp (-1) := by
+      have := Real.exp_pos (-1 : ℝ)
+      nlinarith
+    calc (∑ ω ∈ Ωs, if S_G ω < θ then P ω else 0)
+        ≤ Real.exp θ * ∑ ω ∈ Ωs, P ω * Real.exp (-S_G ω) := hmarkov
+      _ ≤ Real.exp θ * (1 - ρ_G + ρ_G * Real.exp (-1)) ^ T :=
+          mul_le_mul_of_nonneg_left hmgf_G (Real.exp_pos _).le
+      _ ≤ Real.exp θ * (Real.exp (-(1 / 2 : ℝ) * ρ_G)) ^ T :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hbase_G_nn hbase_G T) (Real.exp_pos _).le
+      _ = Real.exp (-(1 / 4 : ℝ) * ρ_G * (T : ℝ)) := by
+          rw [← Real.exp_nat_mul, ← Real.exp_add]
+          congr 1; dsimp only [θ]; ring
+      _ ≤ Real.exp (-(1 / 16 : ℝ) * ρ_G * (T : ℝ)) :=
+          Real.exp_le_exp.mpr (by nlinarith)
+  -- Bound 2: Backward Chernoff at `μ = 1 / 2`.
+  have hbound_H :
+      (∑ ω ∈ Ωs, if θ ≤ S_H ω then P ω else 0) ≤
+        Real.exp (-(1 / 16 : ℝ) * ρ_G * (T : ℝ)) := by
+    have hmarkov :
+        (∑ ω ∈ Ωs, if θ ≤ S_H ω then P ω else 0) ≤
+          Real.exp (-(1 / 2 : ℝ) * θ) * ∑ ω ∈ Ωs, P ω * Real.exp ((1 / 2 : ℝ) * S_H ω) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_le_sum fun ω hω => ?_
+      have hP0 := hP_nn ω hω
+      split_ifs with hge
+      · have h1 : (1 : ℝ) ≤ Real.exp ((1 / 2 : ℝ) * (S_H ω - θ)) :=
+          Real.one_le_exp (by linarith)
+        calc P ω = P ω * 1 := (mul_one _).symm
+          _ ≤ P ω * Real.exp ((1 / 2 : ℝ) * (S_H ω - θ)) := mul_le_mul_of_nonneg_left h1 hP0
+          _ = Real.exp (-(1 / 2 : ℝ) * θ) * (P ω * Real.exp ((1 / 2 : ℝ) * S_H ω)) := by
+              have : (1 / 2 : ℝ) * (S_H ω - θ) = -(1 / 2 : ℝ) * θ + (1 / 2 : ℝ) * S_H ω := by ring
+              rw [this, Real.exp_add]; ring
+      · positivity
+    have hbase_H : 1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ) ≤ Real.exp ((1 / 16 : ℝ) * ρ_G) := by
+      calc 1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ)
+          ≤ 1 - ρ_H + ρ_H * 2 := by nlinarith
+        _ = ρ_H + 1 := by ring
+        _ ≤ (1 / 16 : ℝ) * ρ_G + 1 := by linarith
+        _ ≤ Real.exp ((1 / 16 : ℝ) * ρ_G) := Real.add_one_le_exp _
+    have hbase_H_nn : 0 ≤ 1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ) := by
+      have : (1 : ℝ) ≤ Real.exp (1 / 2 : ℝ) := Real.one_le_exp (by norm_num)
+      nlinarith
+    calc (∑ ω ∈ Ωs, if θ ≤ S_H ω then P ω else 0)
+        ≤ Real.exp (-(1 / 2 : ℝ) * θ) * ∑ ω ∈ Ωs, P ω * Real.exp ((1 / 2 : ℝ) * S_H ω) := hmarkov
+      _ ≤ Real.exp (-(1 / 2 : ℝ) * θ) * (1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ)) ^ T :=
+          mul_le_mul_of_nonneg_left hmgf_H (Real.exp_pos _).le
+      _ ≤ Real.exp (-(1 / 2 : ℝ) * θ) * (Real.exp ((1 / 16 : ℝ) * ρ_G)) ^ T :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hbase_H_nn hbase_H T) (Real.exp_pos _).le
+      _ = Real.exp (-(1 / 16 : ℝ) * ρ_G * (T : ℝ)) := by
+          rw [← Real.exp_nat_mul, ← Real.exp_add]
+          congr 1; dsimp only [θ]; ring
+  linarith
+
+/-- **Theorem 3(b) Abstract Cauchy–Schwarz Coupled Cartan-Block Decay Bridge**:
+Abstract multilinear bridge converting the squared twisted-tree mass bound
+`(∑ b ∈ B, σ j b)^2 ≤ C_err * |F|^(-c_err * m) + 2 * exp (-(1/16) * ρ_G * ⌊c₁ * L⌋)`
+(established in prose from `NT_tree` via Lemma 4.1 and Proposition 4.2 using
+`cauchy_schwarz_quotient_tree_reduction` and `forward_backward_coupled_escape_bound`)
+directly into `‖⋯‖ ≤ |F|^(-δ_ml * m)` via `theorem3_alternating_cartan_decay`. -/
+theorem theorem3_cauchy_schwarz_coupled_cartan_decay :
+    ∃ (c₁ c₂ c₃ c₀ : ℝ), 0 < c₁ ∧ 0 < c₂ ∧ 0 < c₃ ∧ 0 < c₀ ∧
+      ∀ (p : ℕ) [Fact p.Prime] (F : Type) [Field F] [Fintype F] [DecidableEq F]
+        [CharP F p] [Algebra (ZMod p) F] (κ' ρ_G c_depth c_err C_err : ℝ),
+        0 < κ' → κ' < 1 → 0 < ρ_G → 0 < c_depth → 0 < c_err → 0 ≤ C_err →
+        let f : ℕ := Module.finrank (ZMod p) F
+        let η : ℝ := κ' / 3
+        let δ₀ : ℝ := cartanTreeDepthFrac f κ'
+        let ε_tree : ℝ := min (c_err / 2) (ρ_G * c_depth / (64 * Real.log (Fintype.card F : ℝ)))
+        let ε_T : ℝ := cartanTreeMassExp f κ' ε_tree
+        let ε_flat : ℝ :=
+          min (c₁ * κ' * κ' * η ^ 2 / ((f : ℝ) ^ 2 * (p : ℝ) ^ 3))
+            (min (c₂ * κ' ^ 3 * η / (f : ℝ)) (c₃ * ε_T))
+        let ε₀ : ℝ :=
+          min (c₀ * min (κ' * η / (p : ℝ) ^ 3) (min (κ' ^ 2 * δ₀) ε_T)) (κ' / 6)
+        let k : ℕ := Nat.ceil ((1 - κ' / 3) / ε_flat)
+        let δ_ml : ℝ := κ' / (2 : ℝ) ^ (k + 2)
+        ∃ m₀ : ℕ, ∀ (m d : ℕ) (hm : 0 < m), m₀ ≤ m → ∀ (ε : ℝ), 0 < ε → ε ≤ ε₀ →
+          ∀ (u v : Fin (k + 1) → Fin d → TruncPoly F m)
+            (ξ x : Fin d → TruncPoly F m)
+            {Ω₀ Ω₁ : Type*} {Ω_mid : Fin k → Type*}
+            (w₀ : Ω₀ → ℝ) (w_mid : ∀ i : Fin k, Ω_mid i → ℝ) (w₁ : Ω₁ → ℝ)
+            (S₀ : Finset Ω₀) (S_mid : ∀ i : Fin k, Finset (Ω_mid i)) (S₁ : Finset Ω₁)
+            (X₀ : Ω₀ → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (X_mid : ∀ i : Fin k, Ω_mid i → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (X₁ : Ω₁ → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (g : ∀ i : Fin k, Ω_mid i → (TruncPoly F m)ˣ),
+            (∀ (i : Fin k) (ω : Ω_mid i), ω ∈ S_mid i →
+              dotProduct (v i.castSucc) (X_mid i ω *ᵥ u i.succ) = (g i ω).val) →
+            let μ₀ := restrictedPushforward w₀ S₀ (fun ω₀ => dotProduct ξ (X₀ ω₀ *ᵥ u 0))
+            let σ := fun i => restrictedPushforward (w_mid i) (S_mid i) (g i)
+            let μ₁ := restrictedPushforward w₁ S₁
+              (fun ω₁ => dotProduct (v (Fin.last k)) (X₁ ω₁ *ᵥ x))
+            (∀ a, 0 ≤ μ₀ a) → (∑ a, μ₀ a ≤ 1) →
+            (∀ y, 0 ≤ μ₁ y) → (∑ y, μ₁ y ≤ 1) →
+            (∀ j b, 0 ≤ σ j b) → (∀ j, ∑ b, σ j b ≤ 1) →
+            (∀ (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : TruncPoly F r,
+                pushProj hr μ₀ y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : TruncPoly F r,
+                pushProj hr μ₁ y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (j : Fin k) (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : (TruncPoly F r)ˣ,
+                pushProjUnit hr (σ j) y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (j : Fin k) (d₀ : ℕ) (E : Subfield F) (γ : Fˣ),
+              isAdmissibleTreeParam d₀ E →
+              ∀ B : Finset (TruncPoly F m)ˣ,
+                isQuotientTwistedTree d₀ E γ (Nat.ceil (δ₀ * (m : ℝ))) B →
+                (∑ b ∈ B, σ j b) ^ 2 ≤
+                  C_err * (Fintype.card F : ℝ) ^ (-c_err * (m : ℝ)) +
+                  2 * Real.exp (-(1 / 16 : ℝ) * ρ_G *
+                    (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ))) →
+            ∀ ξ_eff : (TruncPoly F m)ˣ,
+              ‖∑ ω₀ ∈ S₀, ∑ ω₁ ∈ S₁, ∑ ω_mid ∈ Fintype.piFinset S_mid,
+                  ((w₀ ω₀ : ℂ) * (w₁ ω₁ : ℂ) * ∏ i : Fin k, (w_mid i (ω_mid i) : ℂ)) *
+                    residueChar F m hm
+                      (ξ_eff.val * dotProduct ξ
+                        (alternatingCartanProd
+                          (assembleEvenBlocks (X₀ ω₀) (fun i => X_mid i (ω_mid i)) (X₁ ω₁))
+                          u v *ᵥ x))‖ ≤
+                (Fintype.card F : ℝ) ^ (-δ_ml * (m : ℝ)) := by
+  obtain ⟨c₁, c₂, c₃, c₀, hc₁, hc₂, hc₃, hc₀, hthm3⟩ := theorem3_alternating_cartan_decay
+  refine ⟨c₁, c₂, c₃, c₀, hc₁, hc₂, hc₃, hc₀, ?_⟩
+  intro p hp F _ _ _ _ _ κ' ρ_G c_depth c_err C_err hκ'_pos hκ'_lt1 hρG hcd hcerr hCerr
+    f η δ₀ ε_tree ε_T ε_flat ε₀ k δ_ml
+  have hcard_gt1 : (1 : ℝ) < (Fintype.card F : ℝ) := by
+    have h1 : 1 < Fintype.card F := Fintype.one_lt_card
+    exact_mod_cast h1
+  have hlogF_pos : 0 < Real.log (Fintype.card F : ℝ) := Real.log_pos hcard_gt1
+  have hεtree_pos : 0 < ε_tree := by
+    dsimp only [ε_tree]
+    exact lt_min (by positivity) (by positivity)
+  have hdag := acyclic_param_dag_pos p F hκ'_pos hκ'_lt1 hεtree_pos
+  have hδ₀_pos : 0 < δ₀ := hdag.1
+  have hεT_pos : 0 < ε_T := hdag.2.2
+  obtain ⟨m₁, hm₁⟩ := hthm3 p F κ' ε_tree hκ'_pos hκ'_lt1 hεtree_pos
+  -- Pick `m₀` large enough that both terms in the squared bound are `≤ (1/2) * |F|^(-2 * ε_T * m)`.
+  let C_total : ℝ := max (2 * C_err + 1) (4 * Real.exp ((1 / 16 : ℝ) * ρ_G))
+  have hCtot_pos : 0 < C_total := lt_of_lt_of_le (by linarith) (le_max_left _ _)
+  let m₂ : ℕ := Nat.ceil ((Real.log C_total) / (ε_T * Real.log (Fintype.card F : ℝ))) + 1
+  let m₀ : ℕ := max m₁ m₂
+  refine ⟨m₀, ?_⟩
+  intro m d hm hm_ge ε hε_pos hε_le u v ξ x Ω₀ Ω₁ Ω_mid w₀ w_mid w₁ S₀ S_mid S₁
+    X₀ X_mid X₁ g hg μ₀ σ μ₁ hμ₀_nn hμ₀_sum hμ₁_nn hμ₁_sum hσ_nn hσ_sum
+    hμ₀_f hμ₁_f hσ_f hsq ξ_eff
+  have hm_m1 : m₁ ≤ m := le_trans (le_max_left _ _) hm_ge
+  have hm_m2 : m₂ ≤ m := le_trans (le_max_right _ _) hm_ge
+  refine hm₁ m d hm hm_m1 ε hε_pos hε_le u v ξ x w₀ w_mid w₁ S₀ S_mid S₁
+    X₀ X_mid X₁ g hg hμ₀_nn hμ₀_sum hμ₁_nn hμ₁_sum hσ_nn hσ_sum hμ₀_f hμ₁_f hσ_f ?_ ξ_eff
+  intro j d₀ E γ hadm B hQ
+  have hS_nn : 0 ≤ ∑ b ∈ B, σ j b := Finset.sum_nonneg fun b _ => hσ_nn j b
+  have htarget_nn : 0 ≤ (Fintype.card F : ℝ) ^ (-ε_T * (m : ℝ)) :=
+    Real.rpow_nonneg (by linarith) _
+  -- Show `(∑ b ∈ B, σ j b)^2 ≤ (|F|^(-ε_T * m))^2 = |F|^(-2 * ε_T * m)`.
+  have hsq_bound :
+      (∑ b ∈ B, σ j b) ^ 2 ≤ ((Fintype.card F : ℝ) ^ (-ε_T * (m : ℝ))) ^ 2 := by
+    have hpow2 :
+        ((Fintype.card F : ℝ) ^ (-ε_T * (m : ℝ))) ^ 2 =
+          (Fintype.card F : ℝ) ^ (-2 * ε_T * (m : ℝ)) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by linarith)]
+      congr 1; push_cast; ring
+    rw [hpow2]
+    have hlog_ge : Real.log C_total ≤ ε_T * (m : ℝ) * Real.log (Fintype.card F : ℝ) := by
+      have hceil : (Real.log C_total) / (ε_T * Real.log (Fintype.card F : ℝ)) ≤ (m : ℝ) := by
+        have h1 : Nat.ceil ((Real.log C_total) / (ε_T * Real.log (Fintype.card F : ℝ))) ≤ m :=
+          le_trans (by omega) hm_m2
+        exact (Nat.le_ceil _).trans (Nat.cast_le.mpr h1)
+      have hden_pos : 0 < ε_T * Real.log (Fintype.card F : ℝ) := mul_pos hεT_pos hlogF_pos
+      have := (div_le_iff₀ hden_pos).mp hceil
+      linarith
+    have hCtot_le : C_total ≤ (Fintype.card F : ℝ) ^ (ε_T * (m : ℝ)) := by
+      rw [Real.rpow_def_of_pos (by linarith : (0 : ℝ) < (Fintype.card F : ℝ))]
+      rw [← Real.exp_log hCtot_pos]
+      exact Real.exp_le_exp.mpr (by linarith)
+    have hδ₀_le1 : δ₀ ≤ 1 := le_trans hdag.2.1 (by norm_num)
+    have hεT_le_cerr : 3 * ε_T ≤ c_err := by
+      have h1 : ε_tree ≤ c_err / 2 := min_le_left _ _
+      dsimp only [ε_T, cartanTreeMassExp]
+      nlinarith
+    have hterm1 :
+        C_err * (Fintype.card F : ℝ) ^ (-c_err * (m : ℝ)) ≤
+          (1 / 2 : ℝ) * (Fintype.card F : ℝ) ^ (-2 * ε_T * (m : ℝ)) := by
+      have hm_nn : (0 : ℝ) ≤ (m : ℝ) := Nat.cast_nonneg m
+      have h2Cerr : 2 * C_err ≤ (Fintype.card F : ℝ) ^ (ε_T * (m : ℝ)) := by
+        have : 2 * C_err ≤ C_total := le_trans (by linarith) (le_max_left _ _)
+        exact this.trans hCtot_le
+      have hpow_le :
+          (Fintype.card F : ℝ) ^ (-c_err * (m : ℝ)) ≤
+            (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ)) :=
+        Real.rpow_le_rpow_of_exponent_le hcard_gt1.le (by nlinarith)
+      calc C_err * (Fintype.card F : ℝ) ^ (-c_err * (m : ℝ))
+          ≤ C_err * (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ)) :=
+            mul_le_mul_of_nonneg_left hpow_le hCerr
+        _ = (1 / 2 : ℝ) * ((2 * C_err) * (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ))) := by ring
+        _ ≤ (1 / 2 : ℝ) * ((Fintype.card F : ℝ) ^ (ε_T * (m : ℝ)) *
+              (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ))) := by
+            refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+            exact mul_le_mul_of_nonneg_right h2Cerr (Real.rpow_nonneg (by linarith) _)
+        _ = (1 / 2 : ℝ) * (Fintype.card F : ℝ) ^ (-2 * ε_T * (m : ℝ)) := by
+            rw [← Real.rpow_add (by linarith : (0 : ℝ) < (Fintype.card F : ℝ))]
+            congr 2; ring
+    have hterm2 :
+        2 * Real.exp (-(1 / 16 : ℝ) * ρ_G *
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ)) ≤
+          (1 / 2 : ℝ) * (Fintype.card F : ℝ) ^ (-2 * ε_T * (m : ℝ)) := by
+      have hL_ge : δ₀ * (m : ℝ) ≤ (Nat.ceil (δ₀ * (m : ℝ)) : ℝ) := Nat.le_ceil _
+      have hfl_ge :
+          c_depth * (δ₀ * (m : ℝ)) - 1 ≤
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ) := by
+        have hpos_arg : 0 ≤ c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ) := by positivity
+        have hlt := Nat.lt_floor_add_one (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ))
+        have hmul : c_depth * (δ₀ * (m : ℝ)) ≤ c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ) :=
+          mul_le_mul_of_nonneg_left hL_ge hcd.le
+        linarith
+      have hrate_ge : 3 * ε_T * Real.log (Fintype.card F : ℝ) ≤ (1 / 16 : ℝ) * ρ_G * c_depth * δ₀ := by
+        have h1 : ε_tree ≤ ρ_G * c_depth / (64 * Real.log (Fintype.card F : ℝ)) := min_le_right _ _
+        have h2 : ε_tree * Real.log (Fintype.card F : ℝ) ≤ ρ_G * c_depth / 64 := by
+          have := mul_le_mul_of_nonneg_right h1 hlogF_pos.le
+          have hne : (64 : ℝ) * Real.log (Fintype.card F : ℝ) ≠ 0 := by positivity
+          calc ε_tree * Real.log (Fintype.card F : ℝ)
+              ≤ (ρ_G * c_depth / (64 * Real.log (Fintype.card F : ℝ))) *
+                  Real.log (Fintype.card F : ℝ) := this
+            _ = ρ_G * c_depth / 64 := by field_simp
+        have hrc_nn : 0 ≤ ρ_G * c_depth := by positivity
+        have h3 : (3 / 2 : ℝ) * (ε_tree * Real.log (Fintype.card F : ℝ)) ≤
+            (1 / 16 : ℝ) * ρ_G * c_depth := by
+          linarith
+        have h4 := mul_le_mul_of_nonneg_right h3 hδ₀_pos.le
+        dsimp only [ε_T, cartanTreeMassExp]
+        linarith
+      have h4exp : 4 * Real.exp ((1 / 16 : ℝ) * ρ_G) ≤ (Fintype.card F : ℝ) ^ (ε_T * (m : ℝ)) :=
+        (le_max_right _ _).trans hCtot_le
+      have hexp_le :
+          Real.exp (-(1 / 16 : ℝ) * ρ_G *
+              (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ)) ≤
+            Real.exp ((1 / 16 : ℝ) * ρ_G) * (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ)) := by
+        rw [Real.rpow_def_of_pos (by linarith : (0 : ℝ) < (Fintype.card F : ℝ)), ← Real.exp_add]
+        refine Real.exp_le_exp.mpr ?_
+        have hm_nn : (0 : ℝ) ≤ (m : ℝ) := Nat.cast_nonneg m
+        have h1 : -(1 / 16 : ℝ) * ρ_G *
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ) ≤
+            (1 / 16 : ℝ) * ρ_G - (1 / 16 : ℝ) * ρ_G * c_depth * δ₀ * (m : ℝ) := by
+          nlinarith
+        nlinarith
+      calc 2 * Real.exp (-(1 / 16 : ℝ) * ρ_G *
+              (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ))
+          ≤ 2 * (Real.exp ((1 / 16 : ℝ) * ρ_G) *
+              (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ))) :=
+            mul_le_mul_of_nonneg_left hexp_le (by norm_num)
+        _ = (1 / 2 : ℝ) * ((4 * Real.exp ((1 / 16 : ℝ) * ρ_G)) *
+              (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ))) := by ring
+        _ ≤ (1 / 2 : ℝ) * ((Fintype.card F : ℝ) ^ (ε_T * (m : ℝ)) *
+              (Fintype.card F : ℝ) ^ (-3 * ε_T * (m : ℝ))) := by
+            refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+            exact mul_le_mul_of_nonneg_right h4exp (Real.rpow_nonneg (by linarith) _)
+        _ = (1 / 2 : ℝ) * (Fintype.card F : ℝ) ^ (-2 * ε_T * (m : ℝ)) := by
+            rw [← Real.rpow_add (by linarith : (0 : ℝ) < (Fintype.card F : ℝ))]
+            congr 2; ring
+    have hcomb := hsq j d₀ E γ hadm B hQ
+    linarith
+  nlinarith
+
+end Remark42CauchySchwarzCoupledEscape
+
 end CharpSelfAffine
