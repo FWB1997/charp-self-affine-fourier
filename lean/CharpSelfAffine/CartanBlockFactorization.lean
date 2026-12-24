@@ -1122,8 +1122,8 @@ private lemma isQuotientTwistedTree_subset
 Over a prime residue field `F` (`Module.finrank (ZMod p) F = 1`), for arbitrary `κ' ∈ (0, 1)`
 and any regular branching exponent `0 ≤ β < 2 * κ'`, wiring
 `CharpSumProduct.cor1_7b_regularBranching_quotientTree_mass_bound` directly into
-`CharpSumProduct.theorem1_8_subhalf_multilinear_expSum_decay` establishes unconditional
-polynomial multilinear decay with ZERO tree-avoidance hypothesis. -/
+`CharpSumProduct.theorem1_8_subhalf_multilinear_expSum_decay` establishes tree-assumption-free
+polynomial multilinear decay under the level-wise regular-branching hypothesis. -/
 theorem theorem3b_regular_branching_multilinear_decay :
     ∃ (c₁ c₂ c₃ c₀ : ℝ), 0 < c₁ ∧ 0 < c₂ ∧ 0 < c₃ ∧ 0 < c₀ ∧
       ∀ (p : ℕ) [Fact p.Prime] (F : Type) [Field F] [Fintype F] [DecidableEq F]
