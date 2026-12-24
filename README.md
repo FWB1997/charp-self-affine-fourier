@@ -16,8 +16,8 @@ This repository contains the complete AMS-art manuscript, Lean 4.36.0 formalizat
    Classifies every proper closed subfield $E \subsetneq F = \mathbb{F}_{q_F}((u))$ into the inseparable branch ($E \subseteq F^p$, controlled universally by a single block-lower-triangular Frobenius-truncated degree-$p$ Veronese representation of dimension $d + p(\binom{d+p-1}{p}-d)$) or the separable branch ($E \not\subseteq F^p$, controlled by a $d^2$-dimensional Galois tensor representation $g \otimes \sigma(g)$), establishing quantitative stationary hyperplane contraction and uniform cross-ratio subfield escape without irreducibility assumptions on $W_{\min}$.
 3. **Gap-20 Schottky Arithmetic-Tree Obstruction (Proposition 2.1):**
    Constructs an explicit semigroup in $\operatorname{GL}_2(\mathbb{F}_2((u)))$ with $F_{\mathrm{proj}} = \mathbb{F}_2((u))$ whose every word $w$ has exact Cartan gap $20|w| \in 20\mathbb{Z} \subset 2\mathbb{Z}$ and whose length-9 matrix-entry projection $Y = \{(A_w)_{11} : |w| = 9\}$ gives $|Y \bmod u^{80}| = 67$, $|Q \bmod u^{80}| = 462$ with active valuations $\{2, 4, 8, 16, 22, 42, 44, 62, 64, 66\} \subset 2\mathbb{Z}$ ($Q \in \mathcal{Q}_{2, \mathbb{F}_2, 1}(80)$, Control C8).
-4. **Anisotropic Self-Affine Polynomial Fourier Decay over $\mathbb{F}_q((t))^d$ (Theorem 3, Lemma 4.1, Proposition 4.2):**
-   Proves $|\widehat{\mu}(\xi)| \le C \|\xi\|_K^{-\delta}$ via zero-error ultrametric rank-1 Cartan block factorization ($2k+5$ blocks on native sub-probabilities) and a strictly acyclic parameter DAG: (a) unconditionally in the super-half regime ($\kappa' > 1/2$, all $d \ge 2$, zero tree assumption); (b) in the arbitrary sub-half regime ($\kappa' > 0$, all $\mathbb{F}_q((t))$) under **purely a priori generator conditions** — finite-word $\mathrm{NT}_{\mathrm{tree}}(\Gamma)$ together with $\bigwedge^2(F^d)$-strong irreducibility when $d \ge 4$ (**automatic for all $d \in \{2, 3\}$**), with zero invariant-cone and zero a posteriori hypotheses — via Cauchy–Schwarz quotient-tree reduction canceling suffix scalars identically (Lemma 4.1) and non-cone random-buffer forward-backward coupled Chernoff escape (Proposition 4.2); and (c) fallback sub-half regimes for $d \ge 4$ with reducible $\bigwedge^2(F^d)$ (prime-field regular branching $\beta < 2\kappa'$ or $\mathrm{QTT}(\Gamma)$).
+4. **Anisotropic Self-Affine Polynomial Fourier Decay over $\mathbb{F}_q((t))^d$ (Theorem 3, Lemmas 4.1-4.2, Propositions 4.3-4.4):**
+   Proves $|\widehat{\mu}(\xi)| \le C \|\xi\|_K^{-\delta}$ via zero-error ultrametric rank-1 Cartan block factorization ($2k+5$ blocks on native sub-probabilities) and a strictly acyclic parameter DAG: (a) unconditionally in the super-half regime ($\kappa' > 1/2$, all $d \ge 2$, zero tree assumption); (b) in the arbitrary sub-half regime ($\kappa' > 0$, all $d \ge 2$, all $\mathbb{F}_q((t))$) under **purely a priori Plücker-dominant tree non-trapping $\mathrm{NT}_{\mathrm{tree}}^{\mathrm{dom}}(\Gamma)$** — automatic for **all $d \in \{2, 3\}$**, **all $\bigwedge^2$-strongly irreducible $d \ge 4$**, **all symplectic similitude groups with $[G^\circ, G^\circ] = \operatorname{Sp}_{2m}$ ($m \ge 2$, every char $p \ge 2$)**, **all char-2 even orthogonal similitude groups with $[G^\circ, G^\circ] = \operatorname{SO}_{2m}(Q)$ ($m \ge 3$)**, and **all 4-dimensional Frobenius-twisted Steinberg representations $g \otimes \operatorname{Frob}_p(g)$ (all $p \ge 2$, including non-semisimple $p = 2$)**, with zero invariant-cone and zero a posteriori hypotheses — via exact ultrametric Plücker isometry (Lemma 4.1), Cauchy–Schwarz quotient-tree reduction canceling suffix scalars identically (Lemma 4.2), and non-cone post-burn-in random-buffer forward-backward coupled Chernoff escape (Proposition 4.3), paired with a sharp $d = 4$ subdominant product counterexample to plain $\mathrm{NT}_{\mathrm{tree}}$ (Proposition 4.4); and (c) fallback sub-half regimes when $\mathrm{NT}_{\mathrm{tree}}^{\mathrm{dom}}(\Gamma)$ fails (prime-field regular branching $\beta < 2\kappa'$ or $\mathrm{QTT}(\Gamma)$).
 5. **Fractal Diophantine Counting Beyond the Trivial Scale (Theorem 4) & Corollaries 1-3:**
    Breaks the sharp $\delta = 0$ spectral wall $m = h$ (over $\mathbb{F}_q((t))^d$) and $p^m = H$ (over $\mathbb{Q}_p^d$) up to $\frac{d}{d-\delta}$ with lacunary-denominator Khintchine laws, self-convolution smoothing ($r > d/\delta$ clopen interior, $r > (d+1)/\delta$ Lipschitz density), local-field $L^2$ Fourier restriction, and joint $t$-adic shift normality.
 
@@ -29,13 +29,13 @@ This repository contains the complete AMS-art manuscript, Lean 4.36.0 formalizat
 | :--- | :--- |
 | [`paper/main.tex`](paper/main.tex) | Complete publication-ready AMS-art LaTeX manuscript (7 sections, 3 tables, 21 primary-source verified references) |
 | [`paper/charp_self_affine_fourier.md`](paper/charp_self_affine_fourier.md) | Synchronized Markdown technical companion |
-| [`lean/CharpSelfAffine.lean`](lean/CharpSelfAffine.lean) | Root Lean 4.36.0 aggregator running `#print axioms` on all 76 exported theorems (123 lines) |
+| [`lean/CharpSelfAffine.lean`](lean/CharpSelfAffine.lean) | Root Lean 4.36.0 aggregator running `#print axioms` on all 82 exported theorems (129 lines) |
 | [`lean/CharpSelfAffine/FrobeniusVeronese.lean`](lean/CharpSelfAffine/FrobeniusVeronese.lean) | Subfield dichotomy, universal degree-$p$ Veronese & Galois tensor reps, $4\times 4$ char-2 & Steinberg C6 witnesses (1,063 lines) |
 | [`lean/CharpSelfAffine/DualSubfieldsAndDescent.lean`](lean/CharpSelfAffine/DualSubfieldsAndDescent.lean) | Cross-ratio $\operatorname{GL}_d$-invariance, 3-line Schur descent, hyperplane dichotomy algebra, power-law recursion & Azuma–Hoeffding drift tail (709 lines) |
 | [`lean/CharpSelfAffine/FunctionFieldCounting.lean`](lean/CharpSelfAffine/FunctionFieldCounting.lean) | Exact $d$-dim Parseval, zero-tail indicator DFT, full Theorem 4(a) counting & Corollary 3 DEL $L^2$ bound (1,551 lines) |
 | [`lean/CharpSelfAffine/ObstructionWitnesses.lean`](lean/CharpSelfAffine/ObstructionWitnesses.lean) | Monomial (C4) & non-monomial separable (C5, exact $2^m - 2^{m-2}$ peak count) unit-peak proofs, Proposition 2.1(ii) all-words Cartan-gap-20 proof & coordinate $(A_2)_{21}$ non-monomiality (1,127 lines) |
-| [`lean/CharpSelfAffine/CartanBlockFactorization.lean`](lean/CharpSelfAffine/CartanBlockFactorization.lean) | Rank-1 Cartan block factorization, native sub-probability shells, acyclic parameter DAG, Cauchy–Schwarz quotient-tree reduction & suffix-scalar cancellation, forward-backward coupled Chernoff escape, and direct bridges into `CharpSumProduct` for Theorems 3(a)-(c) (1,819 lines) |
-| [`scripts/verify_charp_self_affine.py`](scripts/verify_charp_self_affine.py) | Deterministic zero-seed dual-litmus verification suite (Controls C1-C9) |
+| [`lean/CharpSelfAffine/CartanBlockFactorization.lean`](lean/CharpSelfAffine/CartanBlockFactorization.lean) | Rank-1 Cartan block factorization, native sub-probability shells, acyclic parameter DAG, Cauchy–Schwarz quotient-tree reduction & suffix-scalar cancellation, Plücker quadric & residue-field Plücker isometries ($\operatorname{Sp}_4$, char-2 Steinberg), $2\times 2$-det factorization, burn-in forward-backward coupled Chernoff escape, and direct bridges into `CharpSumProduct` for Theorems 3(a)-(c) (2,211 lines) |
+| [`scripts/verify_charp_self_affine.py`](scripts/verify_charp_self_affine.py) | Deterministic zero-seed dual-litmus verification suite (Controls C1-C10) |
 | [`scripts/verify_lean_audit.py`](scripts/verify_lean_audit.py) | Automated static & live audit (banned Lean tokens, LaTeX brace/label/citation closure, Markdown hygiene, privacy check, live `lake build` + `#print axioms`) |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Cloud CI workflow checking deterministic numerics, full repository audit, and Lean 4.36.0 build |
 
@@ -43,7 +43,7 @@ This repository contains the complete AMS-art manuscript, Lean 4.36.0 formalizat
 
 ## Reproducing All Verifications
 
-### 1. Deterministic Dual-Litmus Numerical Verification (Controls C1-C9)
+### 1. Deterministic Dual-Litmus Numerical Verification (Controls C1-C10)
 Requires Python 3.10+ and NumPy:
 ```bash
 python scripts/verify_charp_self_affine.py
@@ -58,7 +58,7 @@ lake exe cache get
 lake build
 lake env lean CharpSelfAffine.lean
 ```
-All 76 exported theorems across the 6,392-line library in `CharpSelfAffine.lean` compile with zero errors, zero warnings, zero `sorry`, and depend exclusively on `{propext, Classical.choice, Quot.sound}`.
+All 82 exported theorems across the 6,790-line library in `CharpSelfAffine.lean` compile with zero errors, zero warnings, zero `sorry`, and depend exclusively on `{propext, Classical.choice, Quot.sound}`.
 
 ### 3. Complete Repository Audit
 ```bash

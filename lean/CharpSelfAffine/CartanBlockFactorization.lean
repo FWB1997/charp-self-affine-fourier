@@ -1816,4 +1816,396 @@ theorem theorem3_cauchy_schwarz_coupled_cartan_decay :
 
 end Remark42CauchySchwarzCoupledEscape
 
+/-!
+## Section 8: Plücker-Dominant Exterior-Square Residue Isometry & Burn-In Coupled Escape Bridge
+
+This section formalizes the algebraic and probabilistic primitives underlying the Plücker-dominant
+reducible exterior-square analysis (`\bigwedge^2 F^d`, Lemma 4.1 + Proposition 4.3 (PD1)/(PD2)):
+1. `plucker_quadric_decomposable`: the exact Plücker quadratic identity on decomposable bivectors
+   `a ∧ b` in `\bigwedge^2 R^4` over any commutative ring `R`.
+2. `sp4_plucker_residue_isometry`: over any field `K` (arbitrary characteristic `p ≥ 2`, including
+   characteristic `2`), a nonzero decomposable bivector in `\bigwedge^2 K^4` can never be a scalar
+   multiple of the standard rank-4 symplectic 2-form `e_0 ∧ e_1 + e_2 ∧ e_3` (which lifts in prose
+   in Lemma 4.1(a) to exact ultrametric quotient isometry `‖Ω - c ω_symp‖ = ‖Ω‖` on `F^{2m}` in any
+   full-space Darboux `𝒪_F`-basis).
+3. `steinberg_char2_rank4_plucker_residue_isometry`: over any field `K` (in particular
+   characteristic `2`, where the rank-4 Steinberg exterior square has a non-semisimple 1-dimensional
+   intersection line `V_w^* ∩ \widetilde{U}_w^\perp = K(e_0 ∧ e_3 + e_1 ∧ e_2)`), no nonzero
+   decomposable bivector lies on that intersection line.
+4. `wedge2_det_bilin_factorization`: exact `2 × 2` determinant bilinear factorization over any
+   commutative ring `R` and finite index set `ι`.
+5. `burn_in_forward_backward_coupled_escape_bound`: extension of
+   `forward_backward_coupled_escape_bound` to the post-burn-in bad-event decomposition `E \ B_ext`.
+6. `theorem3_plucker_dominant_cartan_decay`: abstract machine-checked multilinear bridge receiving
+   the burn-in squared coupled-escape bound (proved in prose by Lemma 4.2 + Proposition 4.3
+   (PD1)/(PD2)) with the linear union-bound factor `(m : ℝ)`, `δ₀`-scaled exponent `c_err' * δ₀`
+   (keeping `ε_tree` strictly independent of `δ₀`), and post-burn-in rate `-(1/32) * ρ_G`,
+   converting it directly into `‖⋯‖ ≤ |F|^(-δ_ml * m)`.
+-/
+
+section PluckerDominantReducibleWedge2
+
+/-- **Plücker Quadric Identity on Decomposable Bivectors**:
+For any commutative ring `R` and vectors `a, b : Fin 4 → R`, the exterior square coordinates
+`ω i j = a i * b j - a j * b i` satisfy the exact Plücker quadric
+`ω 0 1 * ω 2 3 - ω 0 2 * ω 1 3 + ω 0 3 * ω 1 2 = 0`. -/
+theorem plucker_quadric_decomposable {R : Type*} [CommRing R] (a b : Fin 4 → R) :
+    let ω : Fin 4 → Fin 4 → R := fun i j => a i * b j - a j * b i
+    ω 0 1 * ω 2 3 - ω 0 2 * ω 1 3 + ω 0 3 * ω 1 2 = 0 := by
+  dsimp only
+  ring
+
+/-- **Symplectic `\mathrm{Sp}_4` Plücker Residue-Field Obstruction (All Characteristics `p ≥ 2`)**:
+Over any field `K` of arbitrary characteristic (including characteristic `2`), a nonzero
+decomposable bivector `a ∧ b ∈ \bigwedge^2 K^4` cannot equal `c · (e_0 ∧ e_1 + e_2 ∧ e_3)` for any
+scalar `c : K`. Combined in prose with a full-space Darboux `𝒪_F`-basis (Lemma 4.1(a)), this yields
+exact ultrametric quotient isometry `‖Ω - c ω_symp‖ = ‖Ω‖` for every decomposable bivector on
+`F^{2m}`, `m ≥ 2`. -/
+theorem sp4_plucker_residue_isometry {K : Type*} [Field K]
+    (a b : Fin 4 → K)
+    (hne : ∃ i j : Fin 4, a i * b j - a j * b i ≠ 0)
+    (c : K) :
+    ¬ (a 0 * b 1 - a 1 * b 0 = c ∧
+       a 2 * b 3 - a 3 * b 2 = c ∧
+       a 0 * b 2 - a 2 * b 0 = 0 ∧
+       a 0 * b 3 - a 3 * b 0 = 0 ∧
+       a 1 * b 2 - a 2 * b 1 = 0 ∧
+       a 1 * b 3 - a 3 * b 1 = 0) := by
+  rintro ⟨h01, h23, h02, h03, h12, h13⟩
+  have hpl := plucker_quadric_decomposable a b
+  dsimp only at hpl
+  rw [h01, h23, h02, h03, h12, h13] at hpl
+  have hc2 : c * c = 0 := by linear_combination hpl
+  have hc0 : c = 0 := mul_self_eq_zero.mp hc2
+  rw [hc0] at h01 h23
+  have hswap : ∀ x y : K, x - y = 0 → y - x = 0 := fun _ _ h => by linear_combination -h
+  obtain ⟨i, j, hij⟩ := hne
+  apply hij
+  fin_cases i <;> fin_cases j <;>
+    (first
+      | exact sub_self _
+      | exact h01 | exact h23 | exact h02 | exact h03 | exact h12 | exact h13
+      | exact hswap _ _ h01 | exact hswap _ _ h23 | exact hswap _ _ h02
+      | exact hswap _ _ h03 | exact hswap _ _ h12 | exact hswap _ _ h13)
+
+/-- **Steinberg Characteristic-2 Rank-4 Plücker Residue Isometry**:
+Over any field `K` (and specifically certifying the characteristic-`2` non-semisimple intersection
+line `V_w^* ∩ \widetilde{U}_w^\perp = K · (e_0 ∧ e_3 + e_1 ∧ e_2)`), a nonzero decomposable
+bivector `a ∧ b ∈ \bigwedge^2 K^4` cannot satisfy `ω 0 3 = ω 1 2 = c` with all other upper
+coordinates vanishing. -/
+theorem steinberg_char2_rank4_plucker_residue_isometry {K : Type*} [Field K]
+    (a b : Fin 4 → K)
+    (hne : ∃ i j : Fin 4, a i * b j - a j * b i ≠ 0)
+    (c : K) :
+    ¬ (a 0 * b 1 - a 1 * b 0 = 0 ∧
+       a 2 * b 3 - a 3 * b 2 = 0 ∧
+       a 0 * b 2 - a 2 * b 0 = 0 ∧
+       a 1 * b 3 - a 3 * b 1 = 0 ∧
+       a 0 * b 3 - a 3 * b 0 = c ∧
+       a 1 * b 2 - a 2 * b 1 = c) := by
+  rintro ⟨h01, h23, h02, h13, h03, h12⟩
+  have hpl := plucker_quadric_decomposable a b
+  dsimp only at hpl
+  rw [h01, h23, h02, h03, h12, h13] at hpl
+  have hc2 : c * c = 0 := by linear_combination hpl
+  have hc0 : c = 0 := mul_self_eq_zero.mp hc2
+  rw [hc0] at h03 h12
+  have hswap : ∀ x y : K, x - y = 0 → y - x = 0 := fun _ _ h => by linear_combination -h
+  obtain ⟨i, j, hij⟩ := hne
+  apply hij
+  fin_cases i <;> fin_cases j <;>
+    (first
+      | exact sub_self _
+      | exact h01 | exact h23 | exact h02 | exact h03 | exact h12 | exact h13
+      | exact hswap _ _ h01 | exact hswap _ _ h23 | exact hswap _ _ h02
+      | exact hswap _ _ h03 | exact hswap _ _ h12 | exact hswap _ _ h13)
+
+/-- **Exact `2 × 2` Determinant Bilinear Factorization**:
+For any commutative ring `R`, finite index type `ι`, and vectors `y₁, y₂, e₁, e₂ : ι → R`,
+the `2 × 2` determinant of the inner-product matrix `⟨y_a, e_b⟩` factors linearly in `y₂`. -/
+theorem wedge2_det_bilin_factorization {R : Type*} [CommRing R] {ι : Type*} [Fintype ι]
+    (y₁ y₂ e₁ e₂ : ι → R) :
+    (∑ i, y₁ i * e₁ i) * (∑ j, y₂ j * e₂ j) - (∑ i, y₁ i * e₂ i) * (∑ j, y₂ j * e₁ j) =
+      ∑ j, y₂ j * ((∑ i, y₁ i * e₁ i) * e₂ j - (∑ i, y₁ i * e₂ i) * e₁ j) := by
+  rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  ring
+
+/-- **Burn-In Forward-Backward Coupled Chernoff Escape Bound**:
+Extends `forward_backward_coupled_escape_bound` to a burn-in / exterior-separation bad-event
+decomposition `E` and `B_ext` inside a finite weighted space `(Ωs, w)`: if `S_G ω ≤ S_H ω` holds
+on the post-burn-in active event `E \ B_ext`, then
+`∑ ω ∈ E, w ω ≤ (∑ ω ∈ B_ext, w ω) + 2 * exp (-(1/16) * ρ_G * T_act)`. -/
+theorem burn_in_forward_backward_coupled_escape_bound
+    {Ω : Type*} [DecidableEq Ω] (Ωs E B_ext : Finset Ω) (w : Ω → ℝ)
+    (S_G S_H : Ω → ℝ) (ρ_G ρ_H : ℝ) (T_act : ℕ)
+    (hE_sub : E ⊆ Ωs) (hB_sub : B_ext ⊆ Ωs)
+    (hw_nn : ∀ ω ∈ Ωs, 0 ≤ w ω)
+    (hρG_pos : 0 < ρ_G) (hρG_le : ρ_G ≤ 1)
+    (hρH_nn : 0 ≤ ρ_H) (hρH_le : ρ_H ≤ ρ_G / 16)
+    (hcouple : ∀ ω ∈ E \ B_ext, S_G ω ≤ S_H ω)
+    (hmgf_G : ∑ ω ∈ Ωs, w ω * Real.exp (-S_G ω) ≤ (1 - ρ_G + ρ_G * Real.exp (-1)) ^ T_act)
+    (hmgf_H : ∑ ω ∈ Ωs, w ω * Real.exp ((1 / 2 : ℝ) * S_H ω) ≤
+      (1 - ρ_H + ρ_H * Real.exp (1 / 2 : ℝ)) ^ T_act) :
+    ∑ ω ∈ E, w ω ≤
+      (∑ ω ∈ B_ext, w ω) + 2 * Real.exp (-(1 / 16 : ℝ) * ρ_G * (T_act : ℝ)) := by
+  have hsplit : ∑ ω ∈ E, w ω = (∑ ω ∈ E ∩ B_ext, w ω) + ∑ ω ∈ E \ B_ext, w ω := by
+    rw [← Finset.sum_sdiff (Finset.inter_subset_left : E ∩ B_ext ⊆ E)]
+    have hdiff : E \ (E ∩ B_ext) = E \ B_ext := by
+      ext ω
+      simp
+    rw [hdiff, add_comm]
+  have hinter_le : ∑ ω ∈ E ∩ B_ext, w ω ≤ ∑ ω ∈ B_ext, w ω :=
+    Finset.sum_le_sum_of_subset_of_nonneg Finset.inter_subset_right
+      fun ω hω _ => hw_nn ω (hB_sub hω)
+  have hsdiff_sub : E \ B_ext ⊆ Ωs := Finset.sdiff_subset.trans hE_sub
+  have hsdiff_eq : ∑ ω ∈ E \ B_ext, w ω = ∑ ω ∈ Ωs, if ω ∈ E \ B_ext then w ω else 0 := by
+    rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr hsdiff_sub]
+  have hsdiff_le :
+      (∑ ω ∈ Ωs, if ω ∈ E \ B_ext then w ω else 0) ≤
+        2 * Real.exp (-(1 / 16 : ℝ) * ρ_G * (T_act : ℝ)) :=
+    forward_backward_coupled_escape_bound Ωs w (fun ω => ω ∈ E \ B_ext) S_G S_H ρ_G ρ_H T_act
+      hw_nn hρG_pos hρG_le hρH_nn hρH_le (fun ω _ hω => hcouple ω hω) hmgf_G hmgf_H
+  linarith
+
+private lemma plucker_dominant_sq_to_tree_bound
+    (q_F ρ_G c_depth c_err' C_err δ₀ ε_tree ε_T α C_total : ℝ) (m : ℕ)
+    (hq_gt1 : (1 : ℝ) < q_F) (hρG : 0 < ρ_G) (hcd : 0 < c_depth) (hcerr' : 0 < c_err')
+    (hCerr : 0 ≤ C_err) (hδ₀_pos : 0 < δ₀)
+    (hεtree_le1 : ε_tree ≤ c_err' / 4)
+    (hεtree_le2 : ε_tree ≤ ρ_G * c_depth / (128 * Real.log q_F))
+    (hεT_eq : ε_T = (ε_tree / 2) * δ₀)
+    (hα_eq : α = ε_T * Real.log q_F / 2) (hα_pos : 0 < α)
+    (hCtot_ge1 : 2 * C_err / α + 1 ≤ C_total)
+    (hCtot_ge2 : 4 * Real.exp ((1 / 32 : ℝ) * ρ_G) ≤ C_total)
+    (hCtot_pos : 0 < C_total)
+    (hm_ge : Nat.ceil ((Real.log C_total) / α) + 1 ≤ m)
+    {s : ℝ}
+    (hsq : s ^ 2 ≤ C_err * (m : ℝ) * q_F ^ (-(c_err' * δ₀) * (m : ℝ)) +
+      2 * Real.exp (-(1 / 32 : ℝ) * ρ_G *
+        (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ))) :
+    s ≤ q_F ^ (-ε_T * (m : ℝ)) := by
+  have hq_pos : (0 : ℝ) < q_F := by linarith
+  have hlog_pos : 0 < Real.log q_F := Real.log_pos hq_gt1
+  have htarget_nn : 0 ≤ q_F ^ (-ε_T * (m : ℝ)) := Real.rpow_nonneg hq_pos.le _
+  have hm_nn : (0 : ℝ) ≤ (m : ℝ) := Nat.cast_nonneg m
+  have hsq_bound : s ^ 2 ≤ (q_F ^ (-ε_T * (m : ℝ))) ^ 2 := by
+    have hpow2 : (q_F ^ (-ε_T * (m : ℝ))) ^ 2 = q_F ^ (-2 * ε_T * (m : ℝ)) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul hq_pos.le]
+      congr 1; push_cast; ring
+    rw [hpow2]
+    have hlog_ge : Real.log C_total ≤ α * (m : ℝ) := by
+      have hceil : (Real.log C_total) / α ≤ (m : ℝ) := by
+        have h1 : Nat.ceil ((Real.log C_total) / α) ≤ m := le_trans (by omega) hm_ge
+        exact (Nat.le_ceil _).trans (Nat.cast_le.mpr h1)
+      have hmul := (div_le_iff₀ hα_pos).mp hceil
+      linarith
+    have hCtot_le_half : C_total ≤ Real.exp (α * (m : ℝ)) := by
+      rw [← Real.exp_log hCtot_pos]
+      exact Real.exp_le_exp.mpr hlog_ge
+    have hexp_sq :
+        Real.exp (α * (m : ℝ)) * Real.exp (α * (m : ℝ)) = q_F ^ (ε_T * (m : ℝ)) := by
+      rw [← Real.exp_add, Real.rpow_def_of_pos hq_pos, hα_eq]
+      congr 1; ring
+    have hCtot_le : C_total ≤ q_F ^ (ε_T * (m : ℝ)) := by
+      have h1 : (1 : ℝ) ≤ Real.exp (α * (m : ℝ)) := Real.one_le_exp (by positivity)
+      calc C_total ≤ Real.exp (α * (m : ℝ)) := hCtot_le_half
+        _ = Real.exp (α * (m : ℝ)) * 1 := (mul_one _).symm
+        _ ≤ Real.exp (α * (m : ℝ)) * Real.exp (α * (m : ℝ)) :=
+            mul_le_mul_of_nonneg_left h1 (Real.exp_pos _).le
+        _ = q_F ^ (ε_T * (m : ℝ)) := hexp_sq
+    have hεT_le_cerr : 3 * ε_T ≤ c_err' * δ₀ := by
+      rw [hεT_eq]
+      nlinarith
+    have hterm1 :
+        C_err * (m : ℝ) * q_F ^ (-(c_err' * δ₀) * (m : ℝ)) ≤
+          (1 / 2 : ℝ) * q_F ^ (-2 * ε_T * (m : ℝ)) := by
+      have h2Cerr_m : 2 * C_err * (m : ℝ) ≤ q_F ^ (ε_T * (m : ℝ)) := by
+        have h1 : α * (m : ℝ) ≤ Real.exp (α * (m : ℝ)) := by
+          linarith [Real.add_one_le_exp (α * (m : ℝ))]
+        have h2 : 2 * C_err / α ≤ C_total := by linarith
+        calc 2 * C_err * (m : ℝ)
+            = (2 * C_err / α) * (α * (m : ℝ)) := by
+              rw [← mul_assoc, div_mul_cancel₀ _ hα_pos.ne']
+          _ ≤ (2 * C_err / α) * Real.exp (α * (m : ℝ)) :=
+              mul_le_mul_of_nonneg_left h1 (by positivity)
+          _ ≤ C_total * Real.exp (α * (m : ℝ)) :=
+              mul_le_mul_of_nonneg_right h2 (Real.exp_pos _).le
+          _ ≤ Real.exp (α * (m : ℝ)) * Real.exp (α * (m : ℝ)) :=
+              mul_le_mul_of_nonneg_right hCtot_le_half (Real.exp_pos _).le
+          _ = q_F ^ (ε_T * (m : ℝ)) := hexp_sq
+      have hpow_le : q_F ^ (-(c_err' * δ₀) * (m : ℝ)) ≤ q_F ^ (-3 * ε_T * (m : ℝ)) :=
+        Real.rpow_le_rpow_of_exponent_le hq_gt1.le (by nlinarith)
+      calc C_err * (m : ℝ) * q_F ^ (-(c_err' * δ₀) * (m : ℝ))
+          ≤ C_err * (m : ℝ) * q_F ^ (-3 * ε_T * (m : ℝ)) :=
+            mul_le_mul_of_nonneg_left hpow_le (by positivity)
+        _ = (1 / 2 : ℝ) * ((2 * C_err * (m : ℝ)) * q_F ^ (-3 * ε_T * (m : ℝ))) := by ring
+        _ ≤ (1 / 2 : ℝ) * (q_F ^ (ε_T * (m : ℝ)) * q_F ^ (-3 * ε_T * (m : ℝ))) := by
+            refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+            exact mul_le_mul_of_nonneg_right h2Cerr_m (Real.rpow_nonneg hq_pos.le _)
+        _ = (1 / 2 : ℝ) * q_F ^ (-2 * ε_T * (m : ℝ)) := by
+            rw [← Real.rpow_add hq_pos]
+            congr 2; ring
+    have hterm2 :
+        2 * Real.exp (-(1 / 32 : ℝ) * ρ_G *
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ)) ≤
+          (1 / 2 : ℝ) * q_F ^ (-2 * ε_T * (m : ℝ)) := by
+      have hL_ge : δ₀ * (m : ℝ) ≤ (Nat.ceil (δ₀ * (m : ℝ)) : ℝ) := Nat.le_ceil _
+      have hfl_ge :
+          c_depth * (δ₀ * (m : ℝ)) - 1 ≤
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ) := by
+        have hlt := Nat.lt_floor_add_one (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ))
+        have hmul : c_depth * (δ₀ * (m : ℝ)) ≤ c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ) :=
+          mul_le_mul_of_nonneg_left hL_ge hcd.le
+        linarith
+      have hrate_ge : 3 * ε_T * Real.log q_F ≤ (1 / 32 : ℝ) * ρ_G * c_depth * δ₀ := by
+        have h2 : ε_tree * Real.log q_F ≤ ρ_G * c_depth / 128 := by
+          have := mul_le_mul_of_nonneg_right hεtree_le2 hlog_pos.le
+          have hne : (128 : ℝ) * Real.log q_F ≠ 0 := by positivity
+          calc ε_tree * Real.log q_F
+              ≤ (ρ_G * c_depth / (128 * Real.log q_F)) * Real.log q_F := this
+            _ = ρ_G * c_depth / 128 := by field_simp
+        have hrc_nn : 0 ≤ ρ_G * c_depth := by positivity
+        have h3 : (3 / 2 : ℝ) * (ε_tree * Real.log q_F) ≤ (1 / 32 : ℝ) * ρ_G * c_depth := by
+          linarith
+        have h4 := mul_le_mul_of_nonneg_right h3 hδ₀_pos.le
+        rw [hεT_eq]
+        linarith
+      have h4exp : 4 * Real.exp ((1 / 32 : ℝ) * ρ_G) ≤ q_F ^ (ε_T * (m : ℝ)) :=
+        hCtot_ge2.trans hCtot_le
+      have hexp_le :
+          Real.exp (-(1 / 32 : ℝ) * ρ_G *
+              (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ)) ≤
+            Real.exp ((1 / 32 : ℝ) * ρ_G) * q_F ^ (-3 * ε_T * (m : ℝ)) := by
+        rw [Real.rpow_def_of_pos hq_pos, ← Real.exp_add]
+        refine Real.exp_le_exp.mpr ?_
+        have h1 : -(1 / 32 : ℝ) * ρ_G *
+            (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ) ≤
+            (1 / 32 : ℝ) * ρ_G - (1 / 32 : ℝ) * ρ_G * c_depth * δ₀ * (m : ℝ) := by
+          nlinarith
+        nlinarith
+      calc 2 * Real.exp (-(1 / 32 : ℝ) * ρ_G *
+              (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ))
+          ≤ 2 * (Real.exp ((1 / 32 : ℝ) * ρ_G) * q_F ^ (-3 * ε_T * (m : ℝ))) :=
+            mul_le_mul_of_nonneg_left hexp_le (by norm_num)
+        _ = (1 / 2 : ℝ) * ((4 * Real.exp ((1 / 32 : ℝ) * ρ_G)) * q_F ^ (-3 * ε_T * (m : ℝ))) := by
+            ring
+        _ ≤ (1 / 2 : ℝ) * (q_F ^ (ε_T * (m : ℝ)) * q_F ^ (-3 * ε_T * (m : ℝ))) := by
+            refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+            exact mul_le_mul_of_nonneg_right h4exp (Real.rpow_nonneg hq_pos.le _)
+        _ = (1 / 2 : ℝ) * q_F ^ (-2 * ε_T * (m : ℝ)) := by
+            rw [← Real.rpow_add hq_pos]
+            congr 2; ring
+    linarith
+  nlinarith
+
+/-- **Theorem 3(b) Abstract Plücker-Dominant Burn-In Cartan-Block Decay Bridge**:
+Abstract machine-checked multilinear bridge extending `theorem3_cauchy_schwarz_coupled_cartan_decay`
+to receive the burn-in squared coupled-escape bound proved in prose by Lemma 4.2 + Proposition 4.3
+(PD1)/(PD2):
+`(∑ b ∈ B, σ j b)^2 ≤ C_err * m * |F|^(-(c_err' * δ₀) * m) + 2 * exp (-(1/32) * ρ_G * ⌊c_depth * L⌋)`
+(where `c_err' > 0` depends solely on `(Γ₀, p)`, keeping `ε_tree := min (c_err' / 4) (...)` strictly
+independent of `δ₀`, the linear prefactor `(m : ℝ)` arises from the union bound over active steps
+`t ∈ [t_burn, T]`, and `-(1/32) * ρ_G` is the post-burn-in active Chernoff exponent), converting it
+directly into `‖⋯‖ ≤ |F|^(-δ_ml * m)` via `theorem3_alternating_cartan_decay`. -/
+theorem theorem3_plucker_dominant_cartan_decay :
+    ∃ (c₁ c₂ c₃ c₀ : ℝ), 0 < c₁ ∧ 0 < c₂ ∧ 0 < c₃ ∧ 0 < c₀ ∧
+      ∀ (p : ℕ) [Fact p.Prime] (F : Type) [Field F] [Fintype F] [DecidableEq F]
+        [CharP F p] [Algebra (ZMod p) F] (κ' ρ_G c_depth c_err' C_err : ℝ),
+        0 < κ' → κ' < 1 → 0 < ρ_G → 0 < c_depth → 0 < c_err' → 0 ≤ C_err →
+        let f : ℕ := Module.finrank (ZMod p) F
+        let η : ℝ := κ' / 3
+        let δ₀ : ℝ := cartanTreeDepthFrac f κ'
+        let ε_tree : ℝ := min (c_err' / 4) (ρ_G * c_depth / (128 * Real.log (Fintype.card F : ℝ)))
+        let ε_T : ℝ := cartanTreeMassExp f κ' ε_tree
+        let ε_flat : ℝ :=
+          min (c₁ * κ' * κ' * η ^ 2 / ((f : ℝ) ^ 2 * (p : ℝ) ^ 3))
+            (min (c₂ * κ' ^ 3 * η / (f : ℝ)) (c₃ * ε_T))
+        let ε₀ : ℝ :=
+          min (c₀ * min (κ' * η / (p : ℝ) ^ 3) (min (κ' ^ 2 * δ₀) ε_T)) (κ' / 6)
+        let k : ℕ := Nat.ceil ((1 - κ' / 3) / ε_flat)
+        let δ_ml : ℝ := κ' / (2 : ℝ) ^ (k + 2)
+        ∃ m₀ : ℕ, ∀ (m d : ℕ) (hm : 0 < m), m₀ ≤ m → ∀ (ε : ℝ), 0 < ε → ε ≤ ε₀ →
+          ∀ (u v : Fin (k + 1) → Fin d → TruncPoly F m)
+            (ξ x : Fin d → TruncPoly F m)
+            {Ω₀ Ω₁ : Type*} {Ω_mid : Fin k → Type*}
+            (w₀ : Ω₀ → ℝ) (w_mid : ∀ i : Fin k, Ω_mid i → ℝ) (w₁ : Ω₁ → ℝ)
+            (S₀ : Finset Ω₀) (S_mid : ∀ i : Fin k, Finset (Ω_mid i)) (S₁ : Finset Ω₁)
+            (X₀ : Ω₀ → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (X_mid : ∀ i : Fin k, Ω_mid i → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (X₁ : Ω₁ → Matrix (Fin d) (Fin d) (TruncPoly F m))
+            (g : ∀ i : Fin k, Ω_mid i → (TruncPoly F m)ˣ),
+            (∀ (i : Fin k) (ω : Ω_mid i), ω ∈ S_mid i →
+              dotProduct (v i.castSucc) (X_mid i ω *ᵥ u i.succ) = (g i ω).val) →
+            let μ₀ := restrictedPushforward w₀ S₀ (fun ω₀ => dotProduct ξ (X₀ ω₀ *ᵥ u 0))
+            let σ := fun i => restrictedPushforward (w_mid i) (S_mid i) (g i)
+            let μ₁ := restrictedPushforward w₁ S₁
+              (fun ω₁ => dotProduct (v (Fin.last k)) (X₁ ω₁ *ᵥ x))
+            (∀ a, 0 ≤ μ₀ a) → (∑ a, μ₀ a ≤ 1) →
+            (∀ y, 0 ≤ μ₁ y) → (∑ y, μ₁ y ≤ 1) →
+            (∀ j b, 0 ≤ σ j b) → (∀ j, ∑ b, σ j b ≤ 1) →
+            (∀ (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : TruncPoly F r,
+                pushProj hr μ₀ y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : TruncPoly F r,
+                pushProj hr μ₁ y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (j : Fin k) (r : ℕ) (hr : r ≤ m), 1 ≤ r →
+              ∀ y : (TruncPoly F r)ˣ,
+                pushProjUnit hr (σ j) y ≤ (Fintype.card F : ℝ) ^ (-κ' * (r : ℝ) + ε * (m : ℝ))) →
+            (∀ (j : Fin k) (d₀ : ℕ) (E : Subfield F) (γ : Fˣ),
+              isAdmissibleTreeParam d₀ E →
+              ∀ B : Finset (TruncPoly F m)ˣ,
+                isQuotientTwistedTree d₀ E γ (Nat.ceil (δ₀ * (m : ℝ))) B →
+                (∑ b ∈ B, σ j b) ^ 2 ≤
+                  C_err * (m : ℝ) * (Fintype.card F : ℝ) ^ (-(c_err' * δ₀) * (m : ℝ)) +
+                  2 * Real.exp (-(1 / 32 : ℝ) * ρ_G *
+                    (Nat.floor (c_depth * (Nat.ceil (δ₀ * (m : ℝ)) : ℝ)) : ℝ))) →
+            ∀ ξ_eff : (TruncPoly F m)ˣ,
+              ‖∑ ω₀ ∈ S₀, ∑ ω₁ ∈ S₁, ∑ ω_mid ∈ Fintype.piFinset S_mid,
+                  ((w₀ ω₀ : ℂ) * (w₁ ω₁ : ℂ) * ∏ i : Fin k, (w_mid i (ω_mid i) : ℂ)) *
+                    residueChar F m hm
+                      (ξ_eff.val * dotProduct ξ
+                        (alternatingCartanProd
+                          (assembleEvenBlocks (X₀ ω₀) (fun i => X_mid i (ω_mid i)) (X₁ ω₁))
+                          u v *ᵥ x))‖ ≤
+                (Fintype.card F : ℝ) ^ (-δ_ml * (m : ℝ)) := by
+  obtain ⟨c₁, c₂, c₃, c₀, hc₁, hc₂, hc₃, hc₀, hthm3⟩ := theorem3_alternating_cartan_decay
+  refine ⟨c₁, c₂, c₃, c₀, hc₁, hc₂, hc₃, hc₀, ?_⟩
+  intro p hp F _ _ _ _ _ κ' ρ_G c_depth c_err' C_err hκ'_pos hκ'_lt1 hρG hcd hcerr hCerr
+    f η δ₀ ε_tree ε_T ε_flat ε₀ k δ_ml
+  have hcard_gt1 : (1 : ℝ) < (Fintype.card F : ℝ) := by
+    have h1 : 1 < Fintype.card F := Fintype.one_lt_card
+    exact_mod_cast h1
+  have hlogF_pos : 0 < Real.log (Fintype.card F : ℝ) := Real.log_pos hcard_gt1
+  have hεtree_pos : 0 < ε_tree := by
+    dsimp only [ε_tree]
+    exact lt_min (by positivity) (by positivity)
+  have hdag := acyclic_param_dag_pos p F hκ'_pos hκ'_lt1 hεtree_pos
+  have hδ₀_pos : 0 < δ₀ := hdag.1
+  have hεT_pos : 0 < ε_T := hdag.2.2
+  obtain ⟨m₁, hm₁⟩ := hthm3 p F κ' ε_tree hκ'_pos hκ'_lt1 hεtree_pos
+  let α : ℝ := ε_T * Real.log (Fintype.card F : ℝ) / 2
+  have hα_pos : 0 < α := by positivity
+  let C_total : ℝ := max (2 * C_err / α + 1) (4 * Real.exp ((1 / 32 : ℝ) * ρ_G))
+  have hCtot_pos : 0 < C_total := lt_of_lt_of_le (by positivity) (le_max_left _ _)
+  let m₂ : ℕ := Nat.ceil ((Real.log C_total) / α) + 1
+  let m₀ : ℕ := max m₁ m₂
+  refine ⟨m₀, ?_⟩
+  intro m d hm hm_ge ε hε_pos hε_le u v ξ x Ω₀ Ω₁ Ω_mid w₀ w_mid w₁ S₀ S_mid S₁
+    X₀ X_mid X₁ g hg μ₀ σ μ₁ hμ₀_nn hμ₀_sum hμ₁_nn hμ₁_sum hσ_nn hσ_sum
+    hμ₀_f hμ₁_f hσ_f hsq ξ_eff
+  have hm_m1 : m₁ ≤ m := le_trans (le_max_left _ _) hm_ge
+  have hm_m2 : m₂ ≤ m := le_trans (le_max_right _ _) hm_ge
+  refine hm₁ m d hm hm_m1 ε hε_pos hε_le u v ξ x w₀ w_mid w₁ S₀ S_mid S₁
+    X₀ X_mid X₁ g hg hμ₀_nn hμ₀_sum hμ₁_nn hμ₁_sum hσ_nn hσ_sum hμ₀_f hμ₁_f hσ_f ?_ ξ_eff
+  intro j d₀ E γ hadm B hQ
+  exact plucker_dominant_sq_to_tree_bound (Fintype.card F : ℝ) ρ_G c_depth c_err' C_err
+    δ₀ ε_tree ε_T α C_total m hcard_gt1 hρG hcd hcerr hCerr hδ₀_pos
+    (min_le_left _ _) (min_le_right _ _) rfl rfl hα_pos
+    (le_max_left _ _) (le_max_right _ _) hCtot_pos hm_m2
+    (hsq j d₀ E γ hadm B hQ)
+
+end PluckerDominantReducibleWedge2
+
 end CharpSelfAffine

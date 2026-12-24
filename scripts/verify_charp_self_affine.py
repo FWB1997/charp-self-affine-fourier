@@ -944,6 +944,413 @@ def run_control_C9():
     print(f"  [PASS] d=2 wild char-2 4-point cross-ratio Clause (ii) (all det in F^2, 4 distinct z_r): v_u(CR(y0,y1;y2,y3)) = ({v02}+{v13})-({v03}+{v12}) = {cr_val} (odd, PGL_2-invariant => escapes Q_{{2,F_2,1}}).\n")
 
 
+def run_control_C10():
+    print("=" * 78)
+    print("CONTROL C10 (Thm 3(b) & Prop 4.4): d=4 Reducible wedge^2 (Sp_4, Steinberg, Subdominant Obstruction)")
+    print("=" * 78)
+    M = 120
+    mask = (1 << M) - 1
+    mask80 = (1 << 80) - 1
+    L32 = 32
+    mask32 = (1 << L32) - 1
+    pairs_idx = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
+
+    def bmul(a: int, b: int) -> int:
+        res = 0
+        x = a & mask
+        y = b & mask
+        while y:
+            if y & 1:
+                res ^= x
+            y >>= 1
+            x = (x << 1) & mask
+        return res & mask
+
+    def bval(a: int) -> int:
+        a &= mask
+        return M if a == 0 else (a & -a).bit_length() - 1
+
+    def bval32(a: int) -> int:
+        a &= mask32
+        return L32 if a == 0 else (a & -a).bit_length() - 1
+
+    def binv(a: int) -> int:
+        assert (a & 1) == 1
+        inv = 1
+        k = 1
+        while k < M:
+            inv = bmul(inv, bmul(a, inv))
+            k *= 2
+        assert bmul(a, inv) == 1
+        return inv
+
+    def frob2(a: int) -> int:
+        res = 0
+        a &= mask
+        for i in range(M // 2 + 1):
+            if (a >> i) & 1:
+                if 2 * i < M:
+                    res |= 1 << (2 * i)
+        return res & mask
+
+    def m_mul(A, B):
+        d = len(A)
+        C = [[0] * d for _ in range(d)]
+        for i in range(d):
+            for j in range(d):
+                acc = 0
+                for k in range(d):
+                    acc ^= bmul(A[i][k], B[k][j])
+                C[i][j] = acc
+        return C
+
+    def m_pow(A, n: int):
+        d = len(A)
+        R = [[1 if i == j else 0 for j in range(d)] for i in range(d)]
+        for _ in range(n):
+            R = m_mul(R, A)
+        return R
+
+    def m_vec(A, v):
+        d = len(A)
+        out = [0] * d
+        for i in range(d):
+            acc = 0
+            for j in range(d):
+                acc ^= bmul(A[i][j], v[j])
+            out[i] = acc
+        return out
+
+    def v_dot(u, v) -> int:
+        acc = 0
+        for a, b in zip(u, v):
+            acc ^= bmul(a, b)
+        return acc
+
+    def mat_T(A):
+        d = len(A)
+        return [[A[j][i] for j in range(d)] for i in range(d)]
+
+    def kron(A, B):
+        n, m = len(A), len(B)
+        return [
+            [bmul(A[i][j], B[k][l]) for j in range(n) for l in range(m)]
+            for i in range(n)
+            for k in range(m)
+        ]
+
+    def wedge2_mat(G):
+        W = [[0] * 6 for _ in range(6)]
+        for col, (p, q) in enumerate(pairs_idx):
+            for row, (i, j) in enumerate(pairs_idx):
+                W[row][col] = bmul(G[i][p], G[j][q]) ^ bmul(G[i][q], G[j][p])
+        return W
+
+    def wedge2_vec(y1, y2):
+        return [bmul(y1[i], y2[j]) ^ bmul(y1[j], y2[i]) for i, j in pairs_idx]
+
+    def unit_ratio(num: int, den: int) -> tuple[int, int]:
+        vn, vd = bval(num), bval(den)
+        return bmul(num >> vn, binv(den >> vd)), vn - vd
+
+    # Exhaustive deterministic enumeration of all unordered pairs {v, w} of distinct nonzero vectors in F_2^4
+    # and deduplication to the Grassmannian Gr_2(F_2^4) (all decomposable nonzero bivectors in wedge^2 F_2^4).
+    total_pairs = 0
+    decomposable_f2 = set()
+    symp_pair_hits = 0
+    e23_pair_hits = 0
+    omega_symp_f2 = (1, 0, 0, 0, 0, 1)
+    e23_f2 = (0, 0, 1, 1, 0, 0)
+    for v in range(1, 16):
+        vb = [(v >> i) & 1 for i in range(4)]
+        for w in range(v + 1, 16):
+            wb = [(w >> i) & 1 for i in range(4)]
+            total_pairs += 1
+            wed = tuple((vb[i] & wb[j]) ^ (vb[j] & wb[i]) for i, j in pairs_idx)
+            assert any(wed)
+            decomposable_f2.add(wed)
+            if wed == omega_symp_f2:
+                symp_pair_hits += 1
+            if wed == e23_f2:
+                e23_pair_hits += 1
+    assert total_pairs == 105 and len(decomposable_f2) == 35
+    assert omega_symp_f2 not in decomposable_f2 and symp_pair_hits == 0
+    assert e23_f2 not in decomposable_f2 and e23_pair_hits == 0
+
+    # -------------------------------------------------------------------------
+    # Part 1: Symplectic Sp_4(F_2((u))) (non-semisimple char 2, Clause (PD1))
+    # -------------------------------------------------------------------------
+    J = [[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0]]
+    I4 = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+
+    def symp_transvection(v, c: int):
+        Jv = m_vec(J, v)
+        T = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+        for i in range(4):
+            for j in range(4):
+                T[i][j] ^= bmul(c, bmul(v[i], Jv[j]))
+        return T
+
+    # W0 = diag(1, u^6, u, u^5) = u^3 * diag(u^-3, u^3, u^-2, u^2): (1,2)-proximal with odd g_spec(W0) = 1
+    W0 = [[1, 0, 0, 0], [0, 1 << 6, 0, 0], [0, 0, 1 << 1, 0], [0, 0, 0, 1 << 5]]
+    P1 = m_mul(symp_transvection([1, 0, 1, 1], 1), symp_transvection([0, 1, 1, 0], 1 ^ (1 << 1)))
+    P2 = m_mul(symp_transvection([1, 0, 1, 0], 1), symp_transvection([0, 1, 0, 1], 1 ^ (1 << 2)))
+    P1i = m_mul(m_mul(J, mat_T(P1)), J)
+    P2i = m_mul(m_mul(J, mat_T(P2)), J)
+    assert m_mul(P1, P1i) == I4 and m_mul(P2, P2i) == I4
+    assert m_mul(m_mul(mat_T(P1), J), P1) == J and m_mul(m_mul(mat_T(P2), J), P2) == J
+
+    # Verify mod-u irreducibility of <P1, P2> on F_2^4 (every nonzero vector's orbit spans F_2^4)
+    P1m = [[x & 1 for x in row] for row in P1]
+    P2m = [[x & 1 for x in row] for row in P2]
+    for x0 in range(1, 16):
+        span = {0, x0}
+        frontier = [x0]
+        while frontier:
+            cur = frontier.pop()
+            for Mf in (P1m, P2m):
+                nxt = 0
+                for i in range(4):
+                    bit = 0
+                    for j in range(4):
+                        if Mf[i][j] and ((cur >> j) & 1):
+                            bit ^= 1
+                    nxt |= bit << i
+                if nxt not in span:
+                    for nv in [nxt ^ s for s in list(span)]:
+                        if nv not in span:
+                            span.add(nv)
+                            frontier.append(nv)
+        assert len(span) == 16
+
+    S0 = W0
+    S1 = m_mul(m_mul(P1, W0), P1i)
+    S2 = m_mul(m_mul(P2, W0), P2i)
+    u6J = [[bmul(1 << 6, J[i][j]) for j in range(4)] for i in range(4)]
+    for Si in (S0, S1, S2):
+        lhs = m_mul(m_mul(mat_T(Si), J), Si)
+        assert all((lhs[i][j] & mask80) == (u6J[i][j] & mask80) for i in range(4) for j in range(4))
+        assert lhs == u6J
+        # Verify invariant symplectic bivector line F * omega_symp in wedge^2 (F^4)*
+        om_img = m_vec(wedge2_mat(mat_T(Si)), [1, 0, 0, 0, 0, 1])
+        assert om_img == [1 << 6, 0, 0, 0, 0, 1 << 6]
+    assert m_mul(S0, S1) != m_mul(S1, S0) and m_mul(S1, S2) != m_mul(S2, S1) and m_mul(S0, S2) != m_mul(S2, S0)
+
+    # Direct check of ultrametric Plucker isometry ||pi_{U_w*}(Omega)|| == ||Omega|| on Sp_4
+    def sp4_defect(om) -> int:
+        v_om = min(bval(x) for x in om)
+        v_proj = min(bval(om[0] ^ om[5]), bval(om[1]), bval(om[2]), bval(om[3]), bval(om[4]))
+        return v_proj - v_om
+
+    test_om = wedge2_vec([1, 1 ^ (1 << 2), 1, 0], [0, 1, 1 << 1, 1])
+    assert sp4_defect(test_om) == 0
+    for Si in (S0, S1, S2):
+        assert sp4_defect(m_vec(wedge2_mat(mat_T(Si)), test_om)) == 0
+
+    # 3-word separation on Sp_4 using S=S1, T1=S2 (every word lies in <S0, S1, S2> <= GSp_4)
+    S_sp, T1_sp = S1, S2
+    W20 = m_pow(W0, 20)
+    B_w_sp = m_mul(m_mul(S_sp, W20), T1_sp)
+    B_wp_sp = m_mul(m_mul(T1_sp, W20), S_sp)
+    B_tilde_sp = m_mul(m_mul(T1_sp, W0), S_sp)
+    y_star4 = [1, 1 ^ (1 << 1), 1 ^ (1 << 2), 1 ^ (1 << 3)]
+    R, Kbuf = 3, 6
+    zs4 = [[1 ^ (1 << (s + 1)), 1 ^ (1 << (s + 2)), 1 ^ (1 << (s + 3)), 1 ^ (1 << (s + 4))] for s in range(3)]
+    raw_sp = []
+    for r in range(3):
+        Ur = m_mul(m_mul(m_mul(S_sp, m_pow(W0, R + r)), T1_sp), m_pow(W0, Kbuf + 2 - r))
+        z_img = m_vec(m_mul(B_tilde_sp, Ur), zs4[r])
+        raw_r, _ = unit_ratio(v_dot(y_star4, m_vec(B_w_sp, z_img)), v_dot(y_star4, m_vec(B_wp_sp, z_img)))
+        raw_sp.append(raw_r)
+    v0_sp = bval(raw_sp[0] ^ raw_sp[2])
+    v1_sp = bval(raw_sp[1] ^ raw_sp[2])
+    assert v1_sp - v0_sp == 1
+    print(f"  [PASS] Part 1 (Sp_4, char 2, PD1): S_i^T J S_i == u^6 J mod u^{M} (and mod u^80) for i=0,1,2; non-commuting, <P1,P2> mod u irreducible on F_2^4.")
+    print(f"  [PASS] Part 1 Plucker separation: 0 / {len(decomposable_f2)} distinct 2-planes in Gr_2(F_2^4) (0 / {total_pairs} unordered pairs) equal omega_symp=[1,0,0,0,0,1]; defect == 0 identically.")
+    print(f"  [PASS] Part 1 Sp_4 3-word separation (3 distinct suffixes z_r): val(y0-y2)={v0_sp}, val(y1-y2)={v1_sp}, diff={v1_sp - v0_sp} (= g_spec(W0), odd => escapes Q_{{2,F_2,1}}).")
+
+    # -------------------------------------------------------------------------
+    # Part 2: Steinberg d=4, p=2: rho(g) = g \otimes Frob_2(g) (Clause (PD2))
+    # -------------------------------------------------------------------------
+    As = [
+        [[1, 1 << 1], [1 << 1, (1 << 2) ^ (1 << 3)]],
+        [[1 << 1, 1], [(1 << 2) ^ (1 << 3), 1 << 1]],
+        [[1 ^ (1 << 1), 1 << 2], [1 << 1, (1 << 1) ^ (1 << 2)]],
+    ]
+    Gs = [kron(A, [[frob2(x) for x in row] for row in A]) for A in As]
+    GTs = [mat_T(G) for G in Gs]
+    U_perp_basis = [[1, 0, 0, 0, 0, 0], [0, 0, 1, 1, 0, 0], [0, 0, 0, 0, 0, 1]]
+    expected_e23_vals = [9, 9, 3]
+    for idx, GT in enumerate(GTs):
+        WGT = wedge2_mat(GT)
+        for b in U_perp_basis:
+            img = m_vec(WGT, b)
+            assert img[1] == 0 and img[4] == 0 and img[2] == img[3]
+        img_e23 = m_vec(WGT, [0, 0, 1, 1, 0, 0])
+        assert img_e23[0] == 0 and img_e23[1] == 0 and img_e23[4] == 0 and img_e23[5] == 0
+        assert img_e23[2] == img_e23[3] and bval(img_e23[2]) == expected_e23_vals[idx]
+
+    def steinberg_defect(om) -> int:
+        v_om = min(bval(x) for x in om)
+        v_proj = min(bval(om[1]), bval(om[2] ^ om[3]), bval(om[4]))
+        return v_proj - v_om
+
+    # Adversarial bad initial decomposable bivector Omega_0 = y1 ^ y2 with initial defect = 12
+    cur_y1 = [1, 0, 1 << 12, 0]
+    cur_y2 = [0, 1, 0, 0]
+    init_defect = steinberg_defect(wedge2_vec(cur_y1, cur_y2))
+    assert init_defect == 12
+    # 100% deterministic burn-in word pattern (zero randomness)
+    burn_pat = [0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 0, 1, 2, 2, 0, 1, 1, 0, 2, 0, 2, 1]
+    defect_trace = [init_defect]
+    for idx in burn_pat:
+        cur_y1 = m_vec(GTs[idx], cur_y1)
+        cur_y2 = m_vec(GTs[idx], cur_y2)
+        v1_min = min(bval(x) for x in cur_y1)
+        v2_min = min(bval(x) for x in cur_y2)
+        cur_y1 = [x >> v1_min for x in cur_y1]
+        cur_y2 = [x >> v2_min for x in cur_y2]
+        defect_trace.append(steinberg_defect(wedge2_vec(cur_y1, cur_y2)))
+    final_defect = defect_trace[-1]
+    first_zero_step = defect_trace.index(0)
+    assert final_defect == 0
+
+    # 3-word separation on Steinberg d=4, p=2 with W_S = diag(1, u) \otimes Frob_2(diag(1, u)) = diag(1, u^2, u, u^3)
+    W2 = [[1, 0], [0, 1 << 1]]
+    WS = kron(W2, [[frob2(x) for x in row] for row in W2])
+    assert WS == [[1, 0, 0, 0], [0, 1 << 2, 0, 0], [0, 0, 1 << 1, 0], [0, 0, 0, 1 << 3]]
+    S_st, T1_st = Gs[0], Gs[2]
+    WS20 = m_pow(WS, 20)
+    B_w_st = m_mul(m_mul(S_st, WS20), T1_st)
+    B_wp_st = m_mul(m_mul(T1_st, WS20), S_st)
+    B_tilde_st = m_mul(m_mul(T1_st, WS), S_st)
+    raw_st = []
+    for r in range(3):
+        Ur = m_mul(m_mul(m_mul(S_st, m_pow(WS, R + r)), T1_st), m_pow(WS, Kbuf + 2 - r))
+        z_img = m_vec(m_mul(B_tilde_st, Ur), zs4[r])
+        raw_r, _ = unit_ratio(v_dot(y_star4, m_vec(B_w_st, z_img)), v_dot(y_star4, m_vec(B_wp_st, z_img)))
+        raw_st.append(raw_r)
+    v0_st = bval(raw_st[0] ^ raw_st[2])
+    v1_st = bval(raw_st[1] ^ raw_st[2])
+    assert v1_st - v0_st == 1
+    print(f"  [PASS] Part 2 (Steinberg d=4, p=2, PD2): exact U_tilde_w^perp invariance (om[1]=om[4]=0, om[2]=om[3]) and F*eta_st^* eigenline (vals {expected_e23_vals}) under G_0^T, G_1^T, G_2^T.")
+    print(f"  [PASS] Part 2 Plucker separation: 0 / {len(decomposable_f2)} distinct 2-planes in Gr_2(F_2^4) (0 / {total_pairs} unordered pairs) equal eta_st^*=[0,0,1,1,0,0].")
+    print(f"  [PASS] Part 2 deterministic burn-in (24 steps, zero RNG): initial defect={init_defect} -> hits 0 at step {first_zero_step}, final defect={final_defect}.")
+    print(f"  [PASS] Part 2 Steinberg 3-word separation (W_S=diag(1,u^2,u,u^3), 3 distinct z_r): val(y0-y2)={v0_st}, val(y1-y2)={v1_st}, diff={v1_st - v0_st} (= g_spec(W_S), odd).")
+
+    # -------------------------------------------------------------------------
+    # Part 3: Sharp Subdominant Obstruction Gamma_1 \otimes Gamma_2 (Prop 4.4)
+    #         + Naive NT_tree Counterexample with 3rd generator C_3 = A_3 \otimes B_3
+    # -------------------------------------------------------------------------
+    A1_p3 = [[1, 1 << 15], [1 << 15, (1 << 30) ^ (1 << 15)]]
+    A2_p3 = [[1 ^ (1 << 15), 1 << 16], [1 << 15, 1 << 17]]
+    A3_p3 = [[1, 1 << 1], [1 << 2, (1 << 1) ^ (1 << 3)]]
+    # Disjoint Schottky triple in GL_2(F_2((u^2))) on D_2 = {[1:z] : v_u(z) >= 2}:
+    # B1(D_2) in u^2 + u^4 O, B2(D_2) in u^4 + u^6 O, B3(D_2) in u^6 + u^8 O (ZERO overlap in char 2!)
+    B1_p3 = [[1, 1 << 2], [1 << 2, (1 << 4) ^ (1 << 6)]]
+    B2_p3 = [[1, 1 << 4], [1 << 4, 1 << 6]]
+    B3_p3 = [[1, 1 << 2], [1 << 6, (1 << 8) ^ (1 << 20)]]
+
+    det_A1 = bmul(A1_p3[0][0], A1_p3[1][1]) ^ bmul(A1_p3[0][1], A1_p3[1][0])
+    det_A2 = bmul(A2_p3[0][0], A2_p3[1][1]) ^ bmul(A2_p3[0][1], A2_p3[1][0])
+    det_A3 = bmul(A3_p3[0][0], A3_p3[1][1]) ^ bmul(A3_p3[0][1], A3_p3[1][0])
+    det_B1 = bmul(B1_p3[0][0], B1_p3[1][1]) ^ bmul(B1_p3[0][1], B1_p3[1][0])
+    det_B2 = bmul(B2_p3[0][0], B2_p3[1][1]) ^ bmul(B2_p3[0][1], B2_p3[1][0])
+    det_B3 = bmul(B3_p3[0][0], B3_p3[1][1]) ^ bmul(B3_p3[0][1], B3_p3[1][0])
+    assert bval(det_A1) == 15 and bval(det_A2) == 17 and det_A3 == (1 << 1)
+    assert det_B1 == (1 << 6) and det_B2 == ((1 << 6) ^ (1 << 8)) and det_B3 == (1 << 20)
+    # Verify all entries of B1, B2, B3 lie in F_2[[u^2]] (zero odd bits)
+    odd_bits_mask = sum(1 << k for k in range(1, M, 2))
+    for Bmat in (B1_p3, B2_p3, B3_p3):
+        assert all((Bmat[i][j] & odd_bits_mask) == 0 for i in range(2) for j in range(2))
+
+    # Compute genuine attracting/dual attracting fixed points in supp(nu), supp(nu*) via exact iteration
+    def m_T(X):
+        return [[X[j][i] for j in range(2)] for i in range(2)]
+
+    def mob2(X, z: int) -> int:
+        return bmul(X[1][0] ^ bmul(X[1][1], z), binv(X[0][0] ^ bmul(X[0][1], z)))
+
+    def fixed_pt(X, iters: int = 30) -> int:
+        z = 0
+        for _ in range(iters):
+            z = mob2(X, z)
+        return z
+
+    z_A1, z_A2 = fixed_pt(A1_p3), fixed_pt(A2_p3)
+    w_A1, w_A2, w_A3 = fixed_pt(m_T(A1_p3)), fixed_pt(m_T(A2_p3)), fixed_pt(m_T(A3_p3))
+    z_B1, z_B2, z_B3 = fixed_pt(B1_p3), fixed_pt(B2_p3), fixed_pt(B3_p3)
+    w_B1, w_B2, w_B3 = fixed_pt(m_T(B1_p3)), fixed_pt(m_T(B2_p3)), fixed_pt(m_T(B3_p3))
+    # Verify pairwise distinctness of eigenlines & exact disjointness of B_i(D_2) (vals 2, 4, 6)
+    assert bval(z_A1 ^ z_A2) < M and bval(w_A1 ^ w_A2) < M
+    assert bval(z_B1) == 2 and bval(z_B2) == 4 and bval(z_B3) == 6
+    assert bval(w_B1 ^ w_B2) == 2  # 2*r_0 = 2
+
+    C1 = kron(A1_p3, B1_p3)
+    C2 = kron(A2_p3, B2_p3)
+    C3 = kron(A3_p3, B3_p3)
+
+    # Genuine decomposable pure tensors in supp(nu*) and supp(nu):
+    # y0 = alpha (x) beta = [1, w_A1] (x) [1, w_B1], y1 = alpha' (x) beta' = [1, w_A3] (x) [1, w_B2],
+    # x+ = [1, z_A1] (x) [1, z_B1] in supp(nu) subset D_1 (x) D_2.
+    def kron_vec(u2, v2):
+        return [bmul(u2[0], v2[0]), bmul(u2[0], v2[1]), bmul(u2[1], v2[0]), bmul(u2[1], v2[1])]
+
+    y0_p3 = kron_vec([1, w_A1], [1, w_B1])
+    y1_p3 = kron_vec([1, w_A3], [1, w_B2])
+    xplus_p3 = kron_vec([1, z_A1], [1, z_B1])
+
+    def psi_p3_full(W) -> int:
+        vx = m_vec(W, xplus_p3)
+        return bmul(v_dot(y1_p3, vx), binv(v_dot(y0_p3, vx)))
+
+    # Non-tautological naive-NT_tree witness check: C_3^r * C_1 (r=1,2,3) has odd gap g_spec(C_3) = 1
+    p_c3 = [psi_p3_full(m_mul(m_pow(C3, r + 1), C1)) for r in range(3)]
+    v0_c3 = bval(p_c3[0] ^ p_c3[2])
+    v1_c3 = bval(p_c3[1] ^ p_c3[2])
+    assert v1_c3 - v0_c3 == 1
+
+    # Enumerate all 64 length-7 words in C_1 * {C_1, C_2}^6 (mod u^60, capturing full depth 6*6 + 4 = 40!)
+    L60 = 60
+    mask60 = (1 << L60) - 1
+    bval60 = lambda a: L60 if (a & mask60) == 0 else ((a & mask60) & -(a & mask60)).bit_length() - 1
+    gens12 = [C1, C2]
+    psi_64 = set()
+    for bits in range(64):
+        W = C1
+        for j in range(6):
+            W = m_mul(W, gens12[(bits >> j) & 1])
+        psi_64.add(psi_p3_full(W) & mask60)
+    vals_64 = sorted({bval60(a ^ b) for a in psi_64 for b in psi_64 if a != b})
+    assert len(psi_64) == 64 and all(v % 2 == 0 for v in vals_64)
+
+    # Enumerate all 16 length-7 words in C_1^2 * C_3 * {C_1, C_2}^4 (in E_drift: 9*n1 + 11*n2 - 19*n3 > 6 at k >= 2? Wait: at k=3 after C_1^2 C_3, Z_3 = 18 - 19 = -1; use C_1^3 * C_3 * {C_1, C_2}^3 so Z_k >= 27 - 19 = 8 > 6 everywhere!)
+    C1cubC3 = m_mul(m_pow(C1, 3), C3)
+    psi_8_c3 = set()
+    for bits in range(8):
+        W = C1cubC3
+        for j in range(3):
+            W = m_mul(W, gens12[(bits >> j) & 1])
+        psi_8_c3.add(psi_p3_full(W) & mask60)
+    vals_8_c3 = sorted({bval60(a ^ b) for a in psi_8_c3 for b in psi_8_c3 if a != b})
+    psi_union = psi_64 | psi_8_c3
+    vals_union = sorted({bval60(a ^ b) for a in psi_union for b in psi_union if a != b})
+    assert all(v % 2 == 0 for v in vals_8_c3) and all(v % 2 == 0 for v in vals_union)
+
+    # Adversarial deep-tail test: tau = C1^3 * C1 * C2 * (C1 C2)^10 vs tau' = C1^3 * C3 * C2 * (C1 C2)^10 (both in E_drift!)
+    tail10 = m_mul(C2, m_pow(m_mul(C1, C2), 10))
+    W_deep_a = m_mul(m_mul(m_pow(C1, 3), C1), tail10)
+    W_deep_b = m_mul(m_mul(m_pow(C1, 3), C3), tail10)
+    v_deep = bval(psi_p3_full(W_deep_a) ^ psi_p3_full(W_deep_b))
+    # Exact formula: 6*3 + delta_{13}(=2) + 2*r_0(=2) = 22 (EVEN, independent of tail length!)
+    assert v_deep == 22 and v_deep % 2 == 0
+
+    print(f"  [PASS] Part 3 (Prop 4.4 + Naive NT_tree Counterexample): det(A3)=u (odd gap 1), det(B1)=u^6, det(B2)=u^6+u^8, det(B3)=u^20 (disjoint B_i(D_2) at vals 2,4,6 in F_2[[u^2]]) => g_spec(C3)=1.")
+    print(f"  [PASS] Part 3 decomposable supp(nu*) witness (C3^r * C1, r=1,2,3): val(y0-y2)={v0_c3}, val(y1-y2)={v1_c3}, diff={v1_c3 - v0_c3} (= 1, odd => naive NT_tree holds).")
+    print(f"  [PASS] Part 3 C1*{{C1,C2}}^6 (64 words, L={L60}): |Psi mod u^{L60}|={len(psi_64)}, pairwise vals={vals_64} (ZERO odd valuations).")
+    print(f"  [PASS] Part 3 E_drift union (72 words with C1^3*C3*{{C1,C2}}^3) & deep-tail pair (C1^3*{{C1,C3}}*C2*(C1C2)^10): |Psi_union|={len(psi_union)} vals={vals_union}, deep-tail diff val={v_deep} (ALL EVEN => trapped in Q_{{2,F_2,1}}).\n")
+
+
 if __name__ == "__main__":
     mu_c1, fhat_c1 = run_control_C1()
     run_control_C2()
@@ -953,4 +1360,5 @@ if __name__ == "__main__":
     run_control_C7(mu_c1, fhat_c1)
     run_control_C8()
     run_control_C9()
+    run_control_C10()
     print("ALL_CHARP_SELF_AFFINE_DUAL_LITMUS_CHECKS_PASSED")

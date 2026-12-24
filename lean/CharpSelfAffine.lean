@@ -121,3 +121,9 @@ Root entry point aggregating all five modular Lean 4.36.0 developments:
 #print axioms CharpSelfAffine.adapted_mgf_le_pow
 #print axioms CharpSelfAffine.forward_backward_coupled_escape_bound
 #print axioms CharpSelfAffine.theorem3_cauchy_schwarz_coupled_cartan_decay
+#print axioms CharpSelfAffine.plucker_quadric_decomposable
+#print axioms CharpSelfAffine.sp4_plucker_residue_isometry
+#print axioms CharpSelfAffine.steinberg_char2_rank4_plucker_residue_isometry
+#print axioms CharpSelfAffine.wedge2_det_bilin_factorization
+#print axioms CharpSelfAffine.burn_in_forward_backward_coupled_escape_bound
+#print axioms CharpSelfAffine.theorem3_plucker_dominant_cartan_decay
